@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { lightingFromDevice } from './engine'
+import { ledColor, lightingFromDevice } from './engine'
 
 describe('lightingFromDevice', () => {
     it('honors a firmware-provided master off state', () => {
@@ -22,5 +22,15 @@ describe('lightingFromDevice', () => {
         )
 
         expect(lighting.enabled).toBe(false)
+    })
+})
+
+describe('ledColor', () => {
+    it('gives the keyboard colour for a hue and saturation', () => {
+        expect(ledColor(0, 1)).toBe('rgb(255 0 0)')
+        expect(ledColor(45, 1)).toBe('rgb(255 191 0)') // NovelKeys yellow
+        expect(ledColor(198, 1)).toBe('rgb(0 179 255)') // NovelKeys blue
+        expect(ledColor(120, 0)).toBe('rgb(255 255 255)') // white
+        expect(ledColor(-120, 1)).toBe(ledColor(240, 1))
     })
 })

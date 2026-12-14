@@ -1,27 +1,22 @@
-import React, { JSX, Suspense, lazy, useCallback, useEffect } from 'react'
+import { JSX, Suspense, lazy, useCallback, useEffect } from 'react'
 import type { Transport } from '@firmware'
-import { connectMock, isUnlocked, pickAdapter } from '@firmware'
+import { isUnlocked, pickAdapter } from '@firmware'
+import { connectNk65Demo } from '@/lib/nk65Demo'
 import { rememberConnectedDeviceName } from '@/transport/web-serial'
 import { LockedOverlay } from '@/features/connection/LockedOverlay'
 import { DongleLanding } from '@/features/connection/DongleLanding'
 import useConnectionStore from '@/stores/connectionStore'
 import useUserSettingsStore from '@/stores/userSettingsStore'
 import undoRedoStore from '@/stores/undoRedoStore'
-import { KeymapEditor } from '@/features/keymap/editor/KeymapEditor'
-import { Drawer } from '@/layout/Drawer'
-import { SidebarInset, SidebarProvider } from '@/ui/sidebar'
+import { AppShell } from '@/layout/shell/AppShell'
+import useMouseStore from '@/stores/mouseStore'
 import { ThemeProvider } from '@/providers/ThemeProvider'
 import { Toaster } from '@/ui/sonner'
-import { Header } from '@/layout/Header'
-import { AutoLayoutResolver } from '@/features/firmware/AutoLayoutResolver'
-import { DevicePreviewCapture } from '@/features/connection/DevicePreviewCapture'
-import { ProfileRestoreManager } from '@/features/connection/ProfileRestoreManager'
 // import { Footer } from '@/layout/Footer'
 import { ErrorBoundary } from '@/ui/ErrorBoundary'
 import { toast } from 'sonner'
 import { StartPage } from '@/features/connection/start-page/StartPage'
 import useBuilderStore from '@/stores/builderStore'
-import { CoachmarkTour } from '@/features/onboarding/CoachmarkTour'
 import { UpdateNotification } from '@/components/UpdateNotification'
 import { TitleBar } from '@/layout/TitleBar'
 import { isElectron as isElectronEnv } from '@/transport'
@@ -34,15 +29,13 @@ import { categoryForFirmware } from '@/lib/adapterCategories'
 const Builder = lazy(() =>
     import('@/features/builder').then((m) => ({ default: m.Builder })),
 )
-
-// Hoisted so it's a stable reference — an inline object here makes a fresh ref every
-// App render, forcing the whole editor subtree (Drawer + KeymapEditor + canvas) to
-// re-render on any connection/lock-state change.
-const SIDEBAR_STYLE = {
-    '--sidebar-width': '15.5rem',
-    '--header-height': 'calc(var(--spacing) * 13)',
-    '--footer-height': 'calc(var(--spacing) * 8)',
-} as React.CSSProperties
+// The NK-M1 mouse's screens, once a mouse (or its demo) is connected from the
+// start page's mouse card.
+const MouseShell = lazy(() =>
+    import('@/features/mouse/MouseShell').then((m) => ({
+        default: m.MouseShell,
+    })),
+)
 
 // Abort a connection attempt whose adapter handshake never answers (e.g. a
 // silent / half-flashed device) so the UI recovers instead of hanging on
@@ -164,7 +157,7 @@ function App(): JSX.Element {
 
     const onDemoConnect = async (): Promise<void> => {
         try {
-            const next = await connectMock()
+            const next = connectNk65Demo()
             next.onClosed((): void => {
                 setDeviceName(null)
                 setService(null)
@@ -198,6 +191,9 @@ function App(): JSX.Element {
     }, [])
 
     const builderOpen = useBuilderStore((s) => s.open)
+    // An NK-M1 mouse (or the mouse demo) has its own screens, from the
+    // start page's mouse card; see features/mouse.
+    const mouseOpen = useMouseStore((s) => s.view !== 'none')
 
     // A dongle has no keymap — it lands on the node roster (DongleLanding), which
     // gets the standalone TitleBar like the locked/start states, not the editor
@@ -208,7 +204,7 @@ function App(): JSX.Element {
         !(service.capabilities.lock && !isUnlocked(lockState))
 
     return (
-        <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+        <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
             <div className="flex h-screen flex-col overflow-hidden">
                 {/* The editor, the full-screen builder, and the start page each
                     own a header with an inline drag region + window controls;
@@ -233,25 +229,19 @@ function App(): JSX.Element {
                             </ErrorBoundary>
                         ) : (
                             <ErrorBoundary>
-                                <SidebarProvider
-                                    className="!min-h-0 h-full"
-                                    style={SIDEBAR_STYLE}
-                                >
-                                    <Drawer />
-                                    <SidebarInset>
-                                        <Header />
-                                        <AutoLayoutResolver />
-                                        <DevicePreviewCapture />
-                                        <ProfileRestoreManager />
-                                        <ErrorBoundary>
-                                            <KeymapEditor />
-                                        </ErrorBoundary>
-                                        {/*<Footer />*/}
-                                    </SidebarInset>
-                                    <CoachmarkTour />
-                                </SidebarProvider>
+                                {/* The NovelKeys shell: status bar, section
+                                    tabs, one page per section. The classic
+                                    sidebar shell (Drawer + Header +
+                                    KeymapEditor) is no longer mounted. */}
+                                <AppShell />
                             </ErrorBoundary>
                         )
+                    ) : mouseOpen ? (
+                        <ErrorBoundary>
+                            <Suspense fallback={null}>
+                                <MouseShell />
+                            </Suspense>
+                        </ErrorBoundary>
                     ) : (
                         <ErrorBoundary>
                             <StartPage

@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import type { Keymap } from '@firmware/types'
 
 import useLayerSelectionStore from '@/stores/layerSelectionStore'
@@ -11,6 +11,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import { useLayerActions } from '@/hooks/use-layer-actions'
 import { useLayerDragReorder } from '@/hooks/use-layer-drag-reorder'
+import { useClampedLayerSelection } from '@/hooks/use-clamped-layer-selection'
 
 import { LayerListItem } from './LayerListItem'
 
@@ -45,8 +46,9 @@ export const LayerPicker = ({
     setKeymap,
     keymap,
 }: LayerPickerProps): JSX.Element => {
-    const { selectedLayerIndex, setSelectedLayerIndex } =
-        useLayerSelectionStore()
+    const selectedLayerIndex = useLayerSelectionStore(
+        (s) => s.selectedLayerIndex,
+    )
     const { add, duplicate, remove, handleSaveNewLabel, selectionChanged } =
         useLayerActions({ keymap, setKeymap })
     const { dragSourceIndex, dragOverIndex, handlersFor } = useLayerDragReorder(
@@ -64,27 +66,7 @@ export const LayerPicker = ({
         [layers, selectedLayerIndex],
     )
 
-    const previousLengthRef = useRef<number>(layers?.length ?? 0)
-    useEffect(() => {
-        const currentLength = layers?.length ?? 0
-        const previousLength = previousLengthRef.current
-
-        const awaitingNewLayer =
-            selectedLayerIndex === previousLength &&
-            currentLength === previousLength
-
-        if (
-            currentLength > 0 &&
-            selectedLayerIndex >= currentLength &&
-            !awaitingNewLayer
-        ) {
-            setSelectedLayerIndex(currentLength - 1)
-        }
-        if (selectedLayerIndex < 0) {
-            setSelectedLayerIndex(0)
-        }
-        previousLengthRef.current = currentLength
-    }, [layers?.length, selectedLayerIndex, setSelectedLayerIndex])
+    useClampedLayerSelection(layers?.length ?? 0)
 
     return (
         <>

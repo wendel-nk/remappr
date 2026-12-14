@@ -10,6 +10,7 @@ import useDevicePreviewStore, {
 } from '@/stores/devicePreviewStore'
 import { categoryForBinding } from '@/lib/keymap/keyCategory'
 import { usageGlyph } from '@/lib/actions/hidUsages'
+import { plainUsage } from '@/features/keymap/keyboard/stage/useStageBindings'
 
 /**
  * Mounted in the editor; while connected, captures the device's base-layer geometry
@@ -72,6 +73,7 @@ export function DevicePreviewCapture(): null {
                     tap,
                     hold,
                     action: p.holdTap?.actionTypeName ?? p.actionTypeName,
+                    usage: plainUsage(p),
                 }
             },
         )

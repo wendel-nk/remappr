@@ -1,20 +1,19 @@
 // pattern-check: skip — UI shell, restyled to the design prototype; delegates to useConnection
-import { BookOpen, Download, Keyboard, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
+import { NovelKeysLogo } from '@/components/NovelKeysLogo'
 import { toast } from 'sonner'
 import type { Transport } from '@firmware'
 
 import { Button } from '@/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
-import { GitHubIcon } from '@/components/GitHubIcon'
-import { DiscordIcon } from '@/components/DiscordIcon'
-import { DownloadLatestButton } from '@/components/DownloadLatestButton'
-import { APP_VERSION, DISCORD_URL, DOCS_URL, REPO_URL } from '@/lib/constants'
-import { LicenseNoticeModal } from '@/components/modals/LicenseNoticeModal'
+import { APP_VERSION } from '@/lib/constants'
 import { Settings } from '@/components/modals/Settings'
-import { SupportModal } from '@/components/modals/SupportModal'
 import { WindowControls } from '@/layout/WindowControls'
 import { TrafficLightInset } from '@/layout/TrafficLightInset'
 import { useConnection } from '@/hooks/use-connection'
+import {
+    MouseDemoButton,
+    MouseStartCard,
+} from '@/features/mouse/MouseStartCard'
 
 const DRAG_REGION = { WebkitAppRegion: 'drag' } as React.CSSProperties
 const NO_DRAG = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
@@ -23,7 +22,6 @@ import { ConnectionStatusBanner } from './ConnectionStatusBanner'
 import { ConfigReadyBanner } from './ConfigReadyBanner'
 import { TransportSection } from './TransportSection'
 import { FeatureCard } from './FeatureCard'
-import { BuilderCard } from './BuilderCard'
 
 // pattern-check: skip mechanical return-type change on an existing prop (void → Promise<boolean>)
 interface StartPageProps {
@@ -62,7 +60,7 @@ export function StartPage({
         <div className="workbench-bg flex h-full flex-col overflow-hidden bg-background">
             {/* top hairline */}
             <div
-                className="h-[3px] shrink-0"
+                className="start-hairline h-[3px] shrink-0"
                 style={{
                     background:
                         'linear-gradient(90deg, transparent, color-mix(in oklch, var(--primary) 70%, transparent), transparent)',
@@ -71,76 +69,22 @@ export function StartPage({
 
             {/* header */}
             <header
-                className="relative z-[2] flex shrink-0 select-none items-center justify-between py-5 pl-7 pr-2"
+                className="start-header relative z-[2] flex shrink-0 select-none items-center justify-between py-5 pl-7 pr-2"
                 style={DRAG_REGION}
             >
                 {/* clears macOS's native traffic lights; no-op elsewhere */}
                 <TrafficLightInset />
-                <div className="flex items-center gap-3" style={NO_DRAG}>
-                    <span
-                        className="grid size-[38px] place-items-center rounded-xl text-white"
-                        style={{
-                            background:
-                                'linear-gradient(150deg, var(--primary), color-mix(in oklch, var(--primary) 70%, #000))',
-                        }}
-                    >
-                        <Keyboard size={22} />
+                <div className="flex items-center gap-3.5" style={NO_DRAG}>
+                    <NovelKeysLogo className="h-[31px] w-auto text-[var(--nk-logo)]" />
+                    <span className="whitespace-nowrap bg-[var(--nk-flag)] px-2 py-[3px] text-[12px] font-bold uppercase leading-4 text-[var(--nk-on-flag)]">
+                        Configurator
                     </span>
-                    <div className="flex items-baseline gap-2">
-                        <span className="text-[21px] font-extrabold tracking-tight">
-                            Remappr
-                        </span>
-                        <span className="font-mono text-[11px] font-semibold text-muted-foreground">
-                            v{APP_VERSION}
-                        </span>
-                    </div>
+                    <span className="font-mono text-[11px] font-semibold text-muted-foreground">
+                        v{APP_VERSION}
+                    </span>
                 </div>
                 <div className="flex items-center gap-1" style={NO_DRAG}>
                     <Settings />
-                    <a
-                        href={REPO_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="View source on GitHub"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                    >
-                        <GitHubIcon className="h-5 w-5" />
-                    </a>
-                    <a
-                        href={DISCORD_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Join the Discord community"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                    >
-                        <DiscordIcon className="h-5 w-5" />
-                    </a>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <a
-                                href={DOCS_URL}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label="Open the documentation"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                            >
-                                <BookOpen className="h-5 w-5" />
-                            </a>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>Documentation</p>
-                        </TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <div>
-                                <SupportModal />
-                            </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                            <p>Support this project</p>
-                        </TooltipContent>
-                    </Tooltip>
                     {/* native window controls (Electron, non-mac) merged into
                         the bar so the start page is a single top bar. */}
                     <div className="ml-1 flex h-9 items-stretch">
@@ -153,9 +97,9 @@ export function StartPage({
             <div className="flex min-h-0 flex-1 flex-col overflow-auto">
                 {/* hero + content */}
                 <main className="relative z-[1] flex flex-1 flex-col items-center px-6 pb-16 pt-8">
-                    <div className="fade-in mb-9 max-w-[560px] text-center">
+                    <div className="start-hero fade-in mb-9 max-w-[560px] text-center">
                         <div
-                            className="mb-5 inline-flex items-center gap-[7px] rounded-full border px-3 py-[5px] text-[12px] font-semibold text-primary"
+                            className="start-compat mb-5 inline-flex items-center gap-[7px] rounded-full border px-3 py-[5px] text-[12px] font-semibold text-primary"
                             style={{
                                 background:
                                     'color-mix(in oklch, var(--primary) 14%, transparent)',
@@ -191,51 +135,40 @@ export function StartPage({
                             onRequestNew={requestNew}
                         />
 
-                        <BuilderCard />
+                        <MouseStartCard />
 
-                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <div className="mt-4">
                             <FeatureCard
                                 icon={Sparkles}
                                 title="Try Demo Mode"
-                                description="Explore Remappr with a simulated keyboard — no device required."
+                                description="Explore the configurator with a simulated NK65 or NK-M1 — no device required."
                                 action={
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => {
-                                            if (onDemoConnect) {
-                                                void onDemoConnect()
-                                                return
-                                            }
-                                            toast.info(
-                                                'Demo mode coming soon!',
-                                                {
-                                                    description:
-                                                        'This feature is currently under development.',
-                                                },
-                                            )
-                                        }}
-                                    >
-                                        Try Demo
-                                    </Button>
+                                    <div className="flex flex-wrap justify-center gap-2">
+                                        <Button
+                                            variant="secondary"
+                                            onClick={() => {
+                                                if (onDemoConnect) {
+                                                    void onDemoConnect()
+                                                    return
+                                                }
+                                                toast.info(
+                                                    'Demo mode coming soon!',
+                                                    {
+                                                        description:
+                                                            'This feature is currently under development.',
+                                                    },
+                                                )
+                                            }}
+                                        >
+                                            NK65 Demo
+                                        </Button>
+                                        <MouseDemoButton />
+                                    </div>
                                 }
-                            />
-                            <FeatureCard
-                                icon={Download}
-                                title="Get the desktop app"
-                                description="Download the latest Remappr build for your operating system."
-                                action={<DownloadLatestButton />}
                             />
                         </div>
                     </div>
                 </main>
-
-                <footer className="border-t border-border py-5 text-center text-[12.5px] text-muted-foreground">
-                    <span>
-                        &copy; {new Date().getFullYear()} — Remappr Contributors
-                    </span>
-                    {' · '}
-                    <LicenseNoticeModal />
-                </footer>
             </div>
         </div>
     )

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/ui/button'
-import { DownloadLatestButton } from '@/components/DownloadLatestButton'
 import { APP_VERSION } from '@/lib/constants'
 import { isElectron as isElectronEnv } from '@/transport'
 import type { UpdateCheckResultPayload } from '../../../../../shared/ipc-types'
@@ -28,7 +27,7 @@ export function AboutSection(): JSX.Element {
                 })
             } else if (result.status === 'current') {
                 toast.success('You are on the latest version', {
-                    description: `Remappr v${APP_VERSION} is up to date.`,
+                    description: `NovelKeys Configurator v${APP_VERSION} is up to date.`,
                 })
             } else {
                 toast.error('Could not check for updates', {
@@ -50,11 +49,11 @@ export function AboutSection(): JSX.Element {
         <div className="space-y-3">
             <h3 className="text-lg font-semibold">About</h3>
             <p className="text-sm">
-                Remappr <span className="font-mono">v{APP_VERSION}</span>
+                NovelKeys Configurator{' '}
+                <span className="font-mono">v{APP_VERSION}</span>
             </p>
-            <div className="flex flex-wrap gap-2">
-                <DownloadLatestButton />
-                {isElectron && (
+            {isElectron && (
+                <div className="flex flex-wrap gap-2">
                     <Button
                         variant="ghost"
                         onClick={handleCheckUpdates}
@@ -67,8 +66,8 @@ export function AboutSection(): JSX.Element {
                         />
                         {checking ? 'Checking…' : 'Check for updates'}
                     </Button>
-                )}
-            </div>
+                </div>
+            )}
         </div>
     )
 }

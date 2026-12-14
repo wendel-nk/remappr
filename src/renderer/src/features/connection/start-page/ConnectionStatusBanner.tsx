@@ -23,28 +23,20 @@ export function ConnectionStatusBanner(): JSX.Element {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        Remappr uses either{' '}
+                        The configurator uses{' '}
+                        <ExternalLink href="https://caniuse.com/webhid">
+                            WebHID
+                        </ExternalLink>{' '}
+                        and{' '}
                         <ExternalLink href="https://caniuse.com/web-serial">
                             Web Serial
                         </ExternalLink>{' '}
-                        or{' '}
-                        <ExternalLink href="https://caniuse.com/web-bluetooth">
-                            Web Bluetooth
-                        </ExternalLink>{' '}
-                        (Linux only) to connect to keyboard devices.
+                        to connect to keyboards and the NK-M1 mouse.
                     </p>
-                    <div className="text-sm">
-                        <p className="font-medium mb-2">To use Remappr:</p>
-                        <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-                            <li>Use a supported browser like Chrome or Edge</li>
-                            <li>
-                                Or download our{' '}
-                                <ExternalLink href="/download">
-                                    desktop application
-                                </ExternalLink>
-                            </li>
-                        </ul>
-                    </div>
+                    <p className="text-sm font-medium">
+                        To use the configurator, open this page in a supported
+                        browser like Chrome or Edge.
+                    </p>
                 </CardContent>
             </Card>
         </div>

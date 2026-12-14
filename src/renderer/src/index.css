@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '../../../node_modules/tw-animate-css/dist/tw-animate.css';
 @import './themes.css';
+@import './novelkeys.css';
 
 /* The `ui` and `features/builder` dirs are symlinks to the sibling @remappr/*
    repos and are git-ignored. Tailwind v4 auto-detection is gitignore-aware, so

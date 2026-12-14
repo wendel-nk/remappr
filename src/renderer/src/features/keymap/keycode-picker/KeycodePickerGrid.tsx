@@ -1,6 +1,7 @@
 // Pattern check: no GoF pattern (-) — rejected — picker rewrite to iterate catalog pages + use codec for canonical↔value translation; replaces legacy keyboards import flow.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Key } from 'react-aria-components'
+import { Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { hidUsagePageAndIdFromUsage } from '@/lib/actions/hidUsages'
 import {
@@ -9,12 +10,16 @@ import {
     maskMods,
 } from '@/lib/keymap/keycodeGrid'
 import { categoryForUsage } from '@/lib/keymap/keyCategory'
+import { nkKeyGroups } from '@/lib/keymap/nkKeyGroups'
+import { useKeyPickerLook } from '@/features/actions/keyPickerLook'
+import { LABEL } from '@/features/sections/styles'
 import { useKeycodeFilter } from '@/hooks/use-keycode-filter'
 import useConnectionStore from '@/stores/connectionStore'
 import useUserSettingsStore from '@/stores/userSettingsStore'
 import type { CatalogEntry, KeyCatalog } from '@firmware/catalog/types'
 import type { KeycodeCodec } from '@firmware/codec'
 import KeycodeButton from './KeycodeButton.tsx'
+import { Nk65KeyChip } from './Nk65KeyChip'
 import { emitFromState, idToModBit, isModifierKey } from './keycodePickerUtils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { Input } from '@/ui/input'
@@ -115,6 +120,46 @@ export function KeycodePickerGrid({
         [highlightedKeys],
     )
 
+    // The NovelKeys key editor regroups the catalog's pages into its own tabs
+    // (Basic, Modifiers, Navigation…), with the same search and tab-follows-
+    // value behaviour as the page tabs below.
+    const nk = useKeyPickerLook() === 'nk'
+    const searchId = useId()
+    const groups = useMemo(
+        () => (nk ? nkKeyGroups(pages, (e) => valueByEntryId.get(e.id)) : []),
+        [nk, pages, valueByEntryId],
+    )
+    const groupIdByEntryId = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const g of groups)
+            for (const section of g.sections)
+                for (const entry of section.entries)
+                    if (!map.has(entry.id)) map.set(entry.id, g.id)
+        return map
+    }, [groups])
+    const [userGroup, setUserGroup] = useState('basic')
+    const groupHasMatches = useMemo(
+        () =>
+            new Map<string, boolean>(
+                groups.map((g) => [
+                    g.id,
+                    g.sections.some(
+                        (section) =>
+                            filterKeysBySearch(section.entries, searchQuery)
+                                .length > 0,
+                    ),
+                ]),
+            ),
+        [groups, searchQuery],
+    )
+    const activeGroup = useMemo(() => {
+        const current = groupHasMatches.has(userGroup)
+            ? userGroup
+            : (groups[0]?.id ?? '')
+        if (!searchQuery.trim() || groupHasMatches.get(current)) return current
+        return groups.find((g) => groupHasMatches.get(g.id))?.id ?? current
+    }, [userGroup, groups, groupHasMatches, searchQuery])
+
     const handleKeySelect = useCallback(
         (e: Key | null) => {
             if (typeof e !== 'number') {
@@ -163,8 +208,17 @@ export function KeycodePickerGrid({
         if (entry) {
             const idx = pageIndexByEntryId.get(entry.id)
             if (idx !== undefined) setActiveTab(idx.toString())
+            const group = groupIdByEntryId.get(entry.id)
+            /* eslint-disable-next-line react-hooks/set-state-in-effect -- the tab follows the bound key, as the page tab above does */
+            if (group) setUserGroup(group)
         }
-    }, [value, pageIndexByEntryId, valueToEntry, setActiveTab])
+    }, [
+        value,
+        pageIndexByEntryId,
+        valueToEntry,
+        setActiveTab,
+        groupIdByEntryId,
+    ])
 
     function isKeySelected(entryValue: number | undefined): boolean {
         if (entryValue === undefined) return false
@@ -176,6 +230,141 @@ export function KeycodePickerGrid({
         if (highlightedValues.has(entryValue)) return true
         return false
     }
+
+    const renderChip = (entry: CatalogEntry, keyIndex: number): JSX.Element => {
+        const entryValue = valueByEntryId.get(entry.id)
+        const behaviorKind = entry.behaviorRef?.kind
+        const displayOnlyClick = entry.displayOnly
+            ? (): void => {
+                  toast.info(
+                      entry.displayOnlyNote ??
+                          `${entry.label} is a sideloaded combo definition — assign it via the .keymap file, not the picker.`,
+                  )
+              }
+            : undefined
+        const overrideClick =
+            displayOnlyClick ??
+            (behaviorKind
+                ? () =>
+                      onActionChosen?.(behaviorKind, entry.behaviorRef?.params)
+                : undefined)
+        if (nk)
+            return (
+                <Nk65KeyChip
+                    key={`${entry.id}-${keyIndex}`}
+                    entryId={entry.id}
+                    value={entryValue ?? 0}
+                    label={entry.label}
+                    name={entry.name}
+                    icon={entry.icon}
+                    aliases={entry.aliases}
+                    notes={entry.notes}
+                    onSelect={handleKeySelect}
+                    onClickOverride={overrideClick}
+                    isSelected={
+                        behaviorKind || entry.displayOnly
+                            ? false
+                            : isKeySelected(entryValue)
+                    }
+                />
+            )
+        return (
+            <KeycodeButton
+                key={`${entry.id}-${keyIndex}`}
+                value={entryValue ?? 0}
+                label={entry.label}
+                name={entry.name}
+                icon={entry.icon}
+                aliases={entry.aliases}
+                notes={entry.notes}
+                colorMode={colorMode}
+                baseKeyValue={entryValue ?? 0}
+                onSelect={handleKeySelect}
+                onClickOverride={overrideClick}
+                isSelected={
+                    behaviorKind || entry.displayOnly
+                        ? false
+                        : isKeySelected(entryValue)
+                }
+            />
+        )
+    }
+
+    if (nk)
+        return (
+            <Tabs
+                value={activeGroup}
+                onValueChange={setUserGroup}
+                className="w-full min-w-0"
+            >
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border px-5 py-3">
+                    <TabsList
+                        aria-label="Key groups"
+                        className="h-auto flex-wrap justify-start gap-1 rounded-none bg-transparent p-0"
+                    >
+                        {groups.map((g) => (
+                            <TabsTrigger
+                                key={g.id}
+                                value={g.id}
+                                disabled={
+                                    searchQuery.trim() !== '' &&
+                                    !groupHasMatches.get(g.id)
+                                }
+                                className="h-10 rounded-none px-3 text-[13px] font-bold uppercase text-muted-foreground hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-[inset_0_-3px_0_var(--nk-flag)]"
+                            >
+                                {g.name}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                    <div className="relative flex min-w-[220px] flex-[0_1_300px] items-center">
+                        <label htmlFor={searchId} className="sr-only">
+                            Search keys
+                        </label>
+                        <Search
+                            aria-hidden
+                            className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                        />
+                        <Input
+                            id={searchId}
+                            type="search"
+                            placeholder="Search keys"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="h-10 rounded-none pl-9 text-[14px]"
+                        />
+                    </div>
+                </div>
+                {groups.map((g) => (
+                    <TabsContent
+                        key={g.id}
+                        value={g.id}
+                        className="mt-0 flex flex-col gap-4 px-5 pb-5 pt-4"
+                        style={{
+                            maxHeight: `var(--kc-picker-max-h, ${CONTAINER_MAX_HEIGHT}px)`,
+                            overflowY: 'auto',
+                        }}
+                    >
+                        {g.sections.map((section) => {
+                            const entries = filterKeysBySearch(
+                                section.entries,
+                                searchQuery,
+                            )
+                            if (entries.length === 0) return null
+                            return (
+                                <div key={section.title}>
+                                    <div className={`${LABEL} mb-2`}>
+                                        {section.title}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {entries.map(renderChip)}
+                                    </div>
+                                </div>
+                            )
+                        })}
+                    </TabsContent>
+                ))}
+            </Tabs>
+        )
 
     return (
         <Tabs
@@ -218,51 +407,6 @@ export function KeycodePickerGrid({
                     page.entries,
                     searchQuery,
                 )
-
-                const renderChip = (
-                    entry: CatalogEntry,
-                    keyIndex: number,
-                ): JSX.Element => {
-                    const entryValue = valueByEntryId.get(entry.id)
-                    const behaviorKind = entry.behaviorRef?.kind
-                    const displayOnlyClick = entry.displayOnly
-                        ? (): void => {
-                              toast.info(
-                                  entry.displayOnlyNote ??
-                                      `${entry.label} is a sideloaded combo definition — assign it via the .keymap file, not the picker.`,
-                              )
-                          }
-                        : undefined
-                    const overrideClick =
-                        displayOnlyClick ??
-                        (behaviorKind
-                            ? () =>
-                                  onActionChosen?.(
-                                      behaviorKind,
-                                      entry.behaviorRef?.params,
-                                  )
-                            : undefined)
-                    return (
-                        <KeycodeButton
-                            key={`${entry.id}-${keyIndex}`}
-                            value={entryValue ?? 0}
-                            label={entry.label}
-                            name={entry.name}
-                            icon={entry.icon}
-                            aliases={entry.aliases}
-                            notes={entry.notes}
-                            colorMode={colorMode}
-                            baseKeyValue={entryValue ?? 0}
-                            onSelect={handleKeySelect}
-                            onClickOverride={overrideClick}
-                            isSelected={
-                                behaviorKind || entry.displayOnly
-                                    ? false
-                                    : isKeySelected(entryValue)
-                            }
-                        />
-                    )
-                }
 
                 // Keyboard-grid pages get the design's named category sections;
                 // flat-grid pages stay a single ungrouped wrap.

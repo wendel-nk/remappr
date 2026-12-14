@@ -5,6 +5,8 @@
 // knows a normalized view model (effect list + index, 0–100 sliders, 0–360 hue) —
 // never firmware bytes — so any source (sim store or device) drives the same UI.
 import { iconFor } from './effectIcons'
+import { NkRgbControls } from './NkRgbControls'
+import { useRgbLook } from './rgbLook'
 import { RgbSlider } from './RgbSlider'
 import { RgbToggle } from './RgbToggle'
 
@@ -35,7 +37,7 @@ export interface RgbControlsToggles {
     onToggle: (patch: Partial<Omit<RgbControlsToggles, 'onToggle'>>) => void
 }
 
-interface Props {
+export interface RgbControlsProps {
     model: RgbControlsModel
     onEffect: (index: number) => void
     onChange: (
@@ -52,14 +54,21 @@ interface Props {
     note?: string
 }
 
-export function RgbControls({
+export function RgbControls(props: RgbControlsProps): JSX.Element {
+    // The NovelKeys Lighting panel draws its own controls over the same model.
+    const look = useRgbLook()
+    if (look === 'nk') return <NkRgbControls {...props} />
+    return <ClassicRgbControls {...props} />
+}
+
+function ClassicRgbControls({
     model,
     onEffect,
     onChange,
     onReset,
     toggles,
     note,
-}: Props): JSX.Element {
+}: RgbControlsProps): JSX.Element {
     const { effects, effectIndex, hasColor, hasSpeed } = model
     const showColor = hasColor
 

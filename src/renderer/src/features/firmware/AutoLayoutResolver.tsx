@@ -1,6 +1,6 @@
 // pattern-check: skip — effect-driven runtime lookup with banner UI; single caller
 import { useEffect, useState } from 'react'
-import { Loader2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { KeyboardService } from '@firmware/service'
@@ -9,7 +9,7 @@ import useConnectionStore from '@/stores/connectionStore'
 import useKeymapStore from '@/stores/keymapStore'
 import useUserSettingsStore from '@/stores/userSettingsStore'
 import useLightingCatalogStore from '@/stores/lightingCatalogStore'
-import { Button } from '@/ui/button'
+import useLayoutLookupStore from '@/stores/layoutLookupStore'
 
 const dbg = (...args: unknown[]): void => {
     if (import.meta.env.DEV) console.log('[AutoLayoutResolver]', ...args)
@@ -94,6 +94,10 @@ export function AutoLayoutResolver(): JSX.Element | null {
             return
         }
 
+        // Until the lookup ends the boards show a loading state, not the
+        // placeholder grid the service starts with (see layoutLookupStore).
+        const { setFinding } = useLayoutLookupStore.getState()
+        setFinding(true)
         let cancelled = false
         ;(async () => {
             try {
@@ -116,42 +120,46 @@ export function AutoLayoutResolver(): JSX.Element | null {
                 if (cancelled) return
                 setDone('error')
                 toast.error(`Failed to apply layout: ${(err as Error).message}`)
+            } finally {
+                if (!cancelled) setFinding(false)
             }
         })()
         return () => {
             cancelled = true
+            setFinding(false)
         }
     }, [service, setKeymap, autoLoadLayout])
 
     if (!service?.sideload?.resolveAuto) return null
     if (dismissed) return null
-    if (!status && !done) return null
+    // Only a failed lookup needs a word here. While it runs, the board shows
+    // its own loading state (BoardFrame); once found, the board appears and a
+    // fresh find gets a toast.
+    if (done !== 'miss' && done !== 'error') return null
 
-    const isSearching = !done
+    const message =
+        done === 'miss'
+            ? 'Couldn’t find this keyboard’s layout online. Load it under Device › Layout files.'
+            : 'Couldn’t reach the layout list. Check your connection, or load the layout under Device › Layout files.'
 
+    // A yellow flag just under the header. It takes its own row so it never
+    // covers the page's controls. The registry's own wording stays in the
+    // tooltip for support.
     return (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-md text-sm">
-            {isSearching ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            ) : null}
-            <span>
-                {done === 'miss'
-                    ? 'No layout found in registry. Use “Load layout JSON” to upload.'
-                    : done === 'error'
-                      ? 'Layout lookup failed. Try uploading manually.'
-                      : (status && statusLine(status)) || 'Searching…'}
-            </span>
-            {!isSearching ? (
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={(): void => setDismissedKey(currentKey)}
-                    aria-label="Dismiss"
-                    className="h-6 w-6"
-                >
-                    <X className="h-4 w-4" />
-                </Button>
-            ) : null}
+        <div
+            role="status"
+            title={status ? statusLine(status) : undefined}
+            className="flex min-h-8 shrink-0 items-center justify-center gap-2 bg-[var(--nk-flag)] px-6 py-1.5 text-center text-[12px] font-semibold uppercase leading-4 tracking-[.04em] text-black"
+        >
+            <span>{message}</span>
+            <button
+                type="button"
+                onClick={(): void => setDismissedKey(currentKey)}
+                aria-label="Dismiss"
+                className="inline-flex size-6 shrink-0 items-center justify-center outline-offset-2 focus-visible:outline-2 focus-visible:outline-black"
+            >
+                <X aria-hidden className="size-3.5" />
+            </button>
         </div>
     )
 }

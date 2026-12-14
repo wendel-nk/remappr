@@ -1,0 +1,386 @@
+/* NovelKeys theme for configure.novelkeys.com.
+   Colours, type and shapes from the novelkeys.com NK T1 store theme. Light
+   and dark follow the Light / Dark / System switch. The theme sits in the
+   theme picker beside Remappr's own and is the default. */
+
+/* ---------- brand and board colours, in every theme ---------- */
+:root {
+    --nk-logo: #0099db;
+    --nk-flag: #ffbe00; /* the store's yellow state flag */
+    --nk-on-flag: #0c0f10;
+    --nk-bar: #0c0f10; /* the store's black state bar */
+    --nk-on-bar: #ffffff;
+    --nk-on-bar-sub: #c8c8c8; /* secondary text on the bar */
+    --nk-bar-raised: #2a2a2a;
+    --nk-live: #49a339;
+    /* the NK65v2 Berry case and plate behind NK65v2 caps */
+    --nk-case: #d6ccdb;
+    --nk-case-line: #bdb0c4;
+    --nk-case-band: #e6e1ea;
+    --nk-case-port: #8c8494;
+    --nk-plate: #111215;
+    --nk-case-shadow:
+        0 18px 40px rgba(38, 22, 48, 0.2), 0 2px 6px rgba(38, 22, 48, 0.12);
+    /* the Classic TKL's beige case and dark plate behind its stock caps */
+    --nk-classic-case: #d3c9b0;
+    --nk-classic-case-line: #b8ae96;
+    --nk-classic-well: #241c13;
+    --nk-classic-case-shadow:
+        0 18px 40px rgba(64, 52, 24, 0.2), 0 2px 6px rgba(64, 52, 24, 0.12);
+}
+.dark {
+    --nk-logo: #4db8e8;
+    --nk-bar: #000000;
+    --nk-on-bar-sub: #b5b5b5;
+    --nk-live: #5fbf4d;
+    --nk-case: #cbc0d1;
+    --nk-case-line: #9f92a8;
+    --nk-case-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+    --nk-classic-case-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- the theme ---------- */
+:root[data-theme='novelkeys'] {
+    --background: #f0f0f0; /* NK --bg */
+    --foreground: #0c0f10; /* NK --ink-soft */
+    --card: #ffffff; /* NK --surface */
+    --card-foreground: #0c0f10;
+    --popover: #ffffff;
+    --popover-foreground: #0c0f10;
+    --primary: #0077ad; /* NK --brand-hover: white text passes AA, #0099DB does not */
+    --primary-foreground: #ffffff;
+    --secondary: #f0f0f0;
+    --secondary-foreground: #0c0f10;
+    --muted: #f0f0f0;
+    --muted-foreground: #595959; /* NK --text-subtle */
+    --accent: #f0f0f0;
+    --accent-foreground: #0c0f10;
+    --destructive: #b3261e; /* NK --error */
+    --destructive-foreground: #ffffff;
+    --border: #d5d5d5; /* NK --line */
+    --input: #d5d5d5;
+    --ring: #0c0f10; /* NK --focus */
+    --chart-1: #0099db;
+    --chart-2: #ffbe00;
+    --chart-3: #49a339;
+    --chart-4: #ff4a33;
+    --chart-5: #707070;
+    --radius: 0rem;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #0c0f10;
+    --sidebar-primary: #0c0f10;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f0f0f0;
+    --sidebar-accent-foreground: #0c0f10;
+    --sidebar-border: #d5d5d5;
+    --sidebar-ring: #0c0f10;
+    --font-sans: 'Readex Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --shadow-2xs: none;
+    --shadow-xs: none;
+    --shadow-sm: 0 0 0 1px #d5d5d599, 0 1px 2px #0000000d;
+    --shadow: 0 0 0 1px #d5d5d599, 0 2px 6px #0000000d;
+    --shadow-md: 0 2px 8px #00000014;
+    --shadow-lg: 0 6px 18px #00000024;
+    --shadow-xl: 0 10px 30px #00000024;
+    --shadow-2xl: 0 16px 40px #00000033;
+    --cap-legend-l: 0.38;
+    --cap-face-l: 0.97;
+    --cap-face-top-l: 0.995;
+    --cap-edge-l: 0.62;
+    --cap-dot-l: 0.6;
+    --cap-radius: 0;
+    /* layers: the store's blue, yellow, green and red */
+    --layer-0: #0099db;
+    --layer-1: #ffbe00;
+    --layer-2: #49a339;
+    --layer-3: #ff4a33;
+    /* key types (other cap styles, key picker): neutral caps, coloured edges */
+    --cat-legend: var(--card-foreground);
+    --cat-face: var(--secondary);
+    --cat-mod: #0c0f10;
+    --cat-layer: #ffbe00;
+    --cat-nav: #0099db;
+    --cat-edit: #49a339;
+    --cat-num: #a3a3a3;
+    --cat-punct: #a3a3a3;
+    --cat-media: #005c87;
+    --cat-system: #ff4a33;
+    --cat-mouse: #b3261e;
+    --nk-panel: #f9f9f9;
+    /* the store's textured grey ground */
+    --nk-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.32' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.093 -0.027'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.dark[data-theme='novelkeys'] {
+    --background: #141414;
+    --foreground: #f0f0f0;
+    --card: #202020; /* NK --surface-panel */
+    --card-foreground: #f0f0f0;
+    --popover: #2a2a2a; /* NK --surface */
+    --popover-foreground: #f0f0f0;
+    --primary: #4db8e8; /* NK dark --link */
+    --primary-foreground: #0c0f10;
+    --secondary: #2a2a2a;
+    --secondary-foreground: #f0f0f0;
+    --muted: #2a2a2a;
+    --muted-foreground: #b5b5b5;
+    --accent: #2a2a2a;
+    --accent-foreground: #ffffff;
+    --destructive: #ff8a80;
+    --destructive-foreground: #0c0f10;
+    --border: #343434;
+    --input: #343434;
+    --ring: #ffffff;
+    --sidebar: #202020;
+    --sidebar-foreground: #f0f0f0;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #0c0f10;
+    --sidebar-accent: #2a2a2a;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #343434;
+    --sidebar-ring: #ffffff;
+    --shadow-sm: 0 0 0 1px #343434, 0 1px 2px #00000080;
+    --shadow: 0 0 0 1px #343434, 0 2px 6px #00000080;
+    --cap-legend-l: 0.86;
+    --cap-face-l: 0.27;
+    --cap-face-top-l: 0.3;
+    --cap-edge-l: 0.62;
+    --cap-dot-l: 0.66;
+    --layer-0: #4db8e8;
+    --layer-2: #5fbf4d;
+    --layer-3: #ff6b57;
+    --cat-mod: #f0f0f0;
+    --cat-nav: #4db8e8;
+    --cat-edit: #5fbf4d;
+    --cat-num: #6b6b6b;
+    --cat-punct: #6b6b6b;
+    --cat-media: #8fd3f4;
+    --cat-system: #ff6b57;
+    --cat-mouse: #e0574a;
+    --nk-panel: #202020;
+}
+
+/* ---------- type ---------- */
+[data-theme='novelkeys'] body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+[data-theme='novelkeys'] :is(h1, h2, h3, h4) {
+    text-transform: uppercase;
+    letter-spacing: 0;
+    font-weight: 700;
+}
+[data-theme='novelkeys'] .tracking-tight {
+    letter-spacing: 0;
+}
+[data-theme='novelkeys'] .font-extrabold {
+    font-weight: 700;
+}
+
+/* ---------- square corners, like the store's cards and buttons ---------- */
+[data-theme='novelkeys']
+    :is(
+        .rounded-sm,
+        .rounded,
+        .rounded-md,
+        .rounded-lg,
+        .rounded-xl,
+        .rounded-2xl,
+        .rounded-3xl,
+        [class*='rounded-[']
+    ) {
+    border-radius: 0;
+}
+
+/* ---------- ground: the store's textured grey, no dot grid ---------- */
+[data-theme='novelkeys'] .workbench-bg {
+    background: var(--nk-texture), var(--background);
+}
+.dark[data-theme='novelkeys'] .workbench-bg {
+    background: var(--background);
+}
+[data-theme='novelkeys'] .workbench-bg::before {
+    display: none;
+}
+/* the editor shell's page ground, with the board straight on it */
+[data-theme='novelkeys'] .app-ground {
+    background: var(--nk-texture), var(--background);
+}
+.dark[data-theme='novelkeys'] .app-ground {
+    background: var(--background);
+}
+[data-theme='novelkeys'] .app-ground .workbench-bg {
+    background: transparent;
+}
+
+/* ---------- buttons: uppercase bold, like the store's ---------- */
+[data-theme='novelkeys']
+    main
+    button.inline-flex:is(.h-9, .h-10, .h-8):not(.w-9):not(.w-8):not(
+        .size-8
+    ):not(.size-9) {
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+[data-theme='novelkeys'] main .bg-primary {
+    text-transform: uppercase;
+    font-weight: 700;
+}
+
+/* ---------- start page ---------- */
+/* the top hairline becomes the store's black state bar */
+[data-theme='novelkeys'] .start-hairline {
+    height: 6px;
+    background: var(--nk-bar) !important;
+}
+[data-theme='novelkeys'] .start-header {
+    padding-top: 18px;
+    padding-bottom: 18px;
+}
+[data-theme='novelkeys'] .start-header :is(a, button) {
+    color: var(--foreground);
+}
+/* the compatibility pill becomes a state bar with a yellow flag */
+[data-theme='novelkeys'] .start-compat {
+    border-radius: 0;
+    border: 1px solid var(--nk-bar) !important;
+    background: var(--nk-bar) !important;
+    color: var(--nk-on-bar);
+    text-transform: uppercase;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 6px 12px 6px 0;
+    gap: 12px;
+}
+[data-theme='novelkeys'] .start-compat > span {
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: var(--nk-flag);
+    align-self: stretch;
+    margin: -6px 0;
+    padding: 0 6px;
+}
+[data-theme='novelkeys'] .start-compat > span::after {
+    content: 'Firmware';
+    color: var(--nk-on-flag);
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 6px;
+}
+[data-theme='novelkeys'] .start-hero {
+    max-width: 780px;
+}
+[data-theme='novelkeys'] .start-hero h1 {
+    font-size: 46px;
+    line-height: 1.1;
+}
+/* card and section titles read like the store's product titles */
+[data-theme='novelkeys']
+    main
+    :is(
+        .font-semibold.leading-none,
+        .text-\[15\.5px\].font-bold,
+        .text-\[14\.5px\].font-bold
+    ) {
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+[data-theme='novelkeys'] main :is(.bg-card, button.group) .rounded-full {
+    border-radius: 0;
+}
+/* cards: white, hairline, square */
+[data-theme='novelkeys'] main .bg-card.border {
+    border-color: transparent;
+    box-shadow:
+        0 0 0 1px #d5d5d599,
+        0 1px 2px #0000000d;
+}
+.dark[data-theme='novelkeys'] main .bg-card.border {
+    box-shadow: 0 0 0 1px #343434;
+}
+[data-theme='novelkeys'] main button.group.border {
+    background: var(--card) !important;
+    border-color: transparent !important;
+    box-shadow:
+        0 0 0 1px #d5d5d599,
+        0 1px 2px #0000000d;
+}
+.dark[data-theme='novelkeys'] main button.group.border {
+    box-shadow: 0 0 0 1px #343434;
+}
+
+/* ---------- editor: black top bar, like the store's state bar ---------- */
+[data-theme='novelkeys'] .app-header {
+    background: var(--nk-bar);
+    border-color: var(--nk-bar);
+    color: var(--nk-on-bar);
+}
+[data-theme='novelkeys'] .app-header button {
+    color: var(--nk-on-bar);
+}
+[data-theme='novelkeys'] .app-header button:hover {
+    background: var(--nk-bar-raised);
+    color: var(--nk-on-bar);
+}
+[data-theme='novelkeys'] .app-header .bg-border {
+    background: #ffffff33;
+}
+[data-theme='novelkeys'] .app-header button[data-active='true'] {
+    background: var(--nk-flag) !important;
+    color: var(--nk-on-flag) !important;
+}
+/* lighting glow: only on a lit board, which lights the plate too: the
+   Lighting page's preview, and Keymap while the keyboard's lighting is on.
+   Elsewhere (Test, the small boards) it stays off. */
+:root[data-theme='novelkeys'] .kl-glow {
+    display: none;
+}
+:root[data-theme='novelkeys'] [data-lit-board] .kl-glow {
+    display: block;
+}
+
+/* sidebar: white column with a hairline; the open layer is a black row */
+[data-theme='novelkeys'] [data-sidebar='sidebar'] {
+    border-right: 1px solid var(--sidebar-border);
+}
+[data-theme='novelkeys'] [data-sidebar='group-label'] {
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--foreground);
+}
+[data-theme='novelkeys'] [data-sidebar='menu-button'][data-active='true'] {
+    background: var(--sidebar-primary) !important;
+    color: var(--sidebar-primary-foreground) !important;
+    border-color: var(--sidebar-primary) !important;
+}
+[data-theme='novelkeys'] [data-sidebar='menu-button'][data-active='true'] * {
+    color: inherit;
+}
+
+/* stage badges: the layer name and LIVE as store state bars */
+[data-theme='novelkeys'] .stage-layer-pill {
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--nk-bar);
+    color: var(--nk-on-bar);
+    border-color: var(--nk-bar);
+    text-transform: uppercase;
+}
+[data-theme='novelkeys'] .stage-layer-pill * {
+    color: inherit;
+}
+[data-theme='novelkeys'] .stage-live-pill {
+    border-radius: 0;
+    background: var(--nk-live);
+    border-color: var(--nk-live);
+    color: #0c0f10;
+    padding: 6px 10px;
+}
+[data-theme='novelkeys'] .stage-live-pill .bg-green-500 {
+    background: #0c0f10;
+}

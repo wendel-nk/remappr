@@ -18,6 +18,7 @@ import {
 } from '@/providers/ThemeProvider'
 
 const THEME_LABELS: Record<ThemeName, string> = {
+    novelkeys: 'NovelKeys',
     default: 'Default',
     claude: 'Claude',
     supabase: 'Supabase',

@@ -2,9 +2,16 @@
 // KeyButton previews bound to a store field; presentational only.
 import { cn } from '@/lib/cn'
 import { KeyButton } from '@/features/keymap/keyboard/KeyButton'
+import { capAccentFor } from '@/features/keymap/keyboard/nkBoard'
+import { useNkBoard } from '@/features/keymap/keyboard/useNkBoard'
 import useUserSettingsStore, { type CapStyle } from '@/stores/userSettingsStore'
 
 const STYLES: { value: CapStyle; label: string; blurb: string }[] = [
+    {
+        value: 'nk65',
+        label: 'NK65v2',
+        blurb: 'Charcoal caps and white legends, like the stock NK65v2 set.',
+    },
     {
         value: 'flat',
         label: 'Flat',
@@ -23,7 +30,16 @@ const STYLES: { value: CapStyle; label: string; blurb: string }[] = [
     { value: 'glass', label: 'Glass', blurb: 'Translucent, glowing edge.' },
 ]
 
+// The NovelKeys style draws a Classic TKL in its own caps, so while one is
+// connected the option is named for them.
+const CLASSIC_TKL_STYLE = {
+    label: 'Classic TKL',
+    blurb: 'Cream and greige caps with dark legends, like the stock Classic TKL set.',
+}
+
 function CapPreview({ style }: { style: CapStyle }): JSX.Element {
+    // The arrow is greige on a Classic TKL, as the set's arrows are.
+    const accentOf = capAccentFor(useNkBoard())
     // Pointer-events disabled so the magnify-on-hover doesn't fire inside the card.
     return (
         <div className="pointer-events-none flex items-end gap-1.5">
@@ -35,6 +51,7 @@ function CapPreview({ style }: { style: CapStyle }): JSX.Element {
                 capStyleOverride={style}
                 category="alpha"
                 header="Key Press"
+                hidUsage={0x070004}
             >
                 A
             </KeyButton>
@@ -70,6 +87,8 @@ function CapPreview({ style }: { style: CapStyle }): JSX.Element {
                 capStyleOverride={style}
                 category="nav"
                 header="Key Press"
+                hidUsage={0x070050}
+                accentCap={accentOf(0x070050)}
             >
                 ←
             </KeyButton>
@@ -80,6 +99,7 @@ function CapPreview({ style }: { style: CapStyle }): JSX.Element {
 export function KeycapsSection(): JSX.Element {
     const capStyle = useUserSettingsStore((s) => s.capStyle)
     const setCapStyle = useUserSettingsStore((s) => s.setCapStyle)
+    const classicTkl = useNkBoard() === 'classicTkl'
 
     return (
         <div className="space-y-6">
@@ -95,7 +115,11 @@ export function KeycapsSection(): JSX.Element {
                     aria-label="Keycap style"
                     className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                 >
-                    {STYLES.map(({ value, label, blurb }) => {
+                    {STYLES.map((option) => {
+                        const { value, label, blurb } =
+                            option.value === 'nk65' && classicTkl
+                                ? { ...option, ...CLASSIC_TKL_STYLE }
+                                : option
                         const active = capStyle === value
                         return (
                             // Not a <button>: the live previews render <button> caps,

@@ -10,13 +10,17 @@ import React, {
 } from 'react'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { HoldTapLabels, KeyButtonView } from './KeyButton.tsx'
+import { BoardCase } from './BoardCase'
+import { capLookFor, caseBezels, type NkBoard } from './nkBoard'
 import { clamp } from '@/lib/clampInt'
 import { scalePosition } from '@/lib/scalePosition'
 import { LayoutZoom } from '@/lib/helpers'
 import type { ColorMode, KeyCategory } from '@/lib/keymap/keyCategory'
 import useUserSettingsStore, { type CapStyle } from '@/stores/userSettingsStore'
 import useConnectionStore from '@/stores/connectionStore'
+import { useNkBoard } from './useNkBoard'
 import type { HsvColor } from '@firmware/service'
+import type { LegendPart } from '@firmware/paramLabel'
 import type { KeyLightInput, UnifiedLighting } from '@/features/lighting/engine'
 
 // Enabled solid cfg used to render per-key colours when no global effect is active
@@ -46,6 +50,11 @@ export type KeyPosition = PropsWithChildren<{
     mods?: string[]
     category?: KeyCategory
     accentCategory?: KeyCategory
+    /** See KeyCapLegend: stock-legend usage, Esc/Enter position, pass-through. */
+    hidUsage?: number
+    accentCap?: boolean
+    passThrough?: { hidUsage?: number; tapText?: string }
+    legendParts?: LegendPart[]
     heat?: number | null
     /** Raw lifetime press count, shown in the rich tooltip when the heatmap is on. */
     pressCount?: number | null
@@ -80,12 +89,30 @@ interface PhysicalLayoutCanvasProps {
     // Presentational forwards for small/clean previews (e.g. start-page device card).
     capStyleOverride?: CapStyle
     colorModeOverride?: ColorMode
+    /** Which NovelKeys board these keys are, for its caps and case; defaults
+     *  to the connected keyboard (a saved board on the start page isn't). */
+    board?: NkBoard
     showHeaderTag?: boolean
     showCategoryDot?: boolean
     zoom?: LayoutZoom
     // Opt-in wheel-zoom + drag-pan stage with a zoom HUD. Off by default so the
     // small layout-picker preview keeps its plain auto-fit behaviour.
     pannable?: boolean
+    // 'modifier': the wheel scrolls the page and zooms only with Ctrl/⌘ held
+    // or a trackpad pinch (which arrives as a Ctrl+wheel). For a board on a
+    // page that scrolls; the default 'always' suits a board that fills the
+    // window.
+    wheelZoom?: 'always' | 'modifier'
+    /** Light the case's plate between the keys with their lighting (the
+     *  Lighting page's preview, and Keymap while the lighting is on). */
+    lightPlate?: boolean
+    /** The pannable stage's zoom buttons; off for a preview to look at, which
+     *  still zooms with Ctrl/⌘+wheel and resets on double-click. */
+    zoomHud?: boolean
+    /** Keep the pannable stage's fitted board (and its case) but let it
+     *  sit still: no dragging, wheel or pinch zoom, double-click reset or zoom
+     *  buttons, and the page scrolls over it. */
+    fixedView?: boolean
     // Opt-in rich hover tooltips on each key (tap/action/hold/type/press-count).
     tooltips?: boolean
     // RGB-simulation config; when enabled, each key renders an underglow layer.
@@ -152,9 +179,14 @@ const PhysicalLayoutCanvasImpl = ({
     hoverZoom = true,
     capStyleOverride,
     colorModeOverride,
+    board: boardOverride,
     showHeaderTag,
     showCategoryDot,
     pannable = false,
+    wheelZoom = 'always',
+    fixedView = false,
+    lightPlate = false,
+    zoomHud = true,
     tooltips = false,
     lighting = null,
     perKeyColors = null,
@@ -191,6 +223,14 @@ const PhysicalLayoutCanvasImpl = ({
     const firmware = useConnectionStore((s) => s.service?.deviceInfo.firmware)
     const capStyle = capStyleOverride ?? capStyleSetting
     const colorMode = colorModeOverride ?? colorModeSetting
+    // The NovelKeys style draws each board in its own caps, and the editor's
+    // stage draws its case around them, fitting the board with room for it:
+    // the NK65v2's for an NK65, the Classic TKL's for a Classic TKL. Another
+    // keyboard shows the NK65v2 caps alone.
+    const connectedBoard = useNkBoard()
+    const nkBoard = boardOverride ?? connectedBoard
+    const capLook = capLookFor(capStyle, nkBoard)
+    const bezels = pannable && capStyle === 'nk65' ? caseBezels(nkBoard) : null
     const keyDisplayMode =
         keyDisplayModeMap[firmware ?? '_default'] ??
         keyDisplayModeMap['_default'] ??
@@ -236,10 +276,14 @@ const PhysicalLayoutCanvasImpl = ({
         if (pannable) {
             const vp = viewportRef.current
             if (!vp || rightMost === 0 || bottomMost === 0) return
+            // With the case: its side, top and bottom bezels (the case, not
+            // just the keys, is centred: see caseShift).
+            const extraW = bezels ? 2 * bezels.side : 0
+            const extraH = bezels ? bezels.top + bezels.bottom : 0
             const fit = (): void => {
                 const u = Math.min(
-                    (vp.clientWidth - FIT_PADDING * 2) / rightMost,
-                    (vp.clientHeight - FIT_PADDING * 2) / bottomMost,
+                    (vp.clientWidth - FIT_PADDING * 2) / (rightMost + extraW),
+                    (vp.clientHeight - FIT_PADDING * 2) / (bottomMost + extraH),
                 )
                 if (Number.isFinite(u)) {
                     setFitU(clamp(u, MIN_ONE_U, MAX_ONE_U))
@@ -291,7 +335,7 @@ const PhysicalLayoutCanvasImpl = ({
             window.clearTimeout(settle)
             resizeObserver.disconnect()
         }
-    }, [zoom, pannable, rightMost, bottomMost])
+    }, [zoom, pannable, rightMost, bottomMost, bezels])
 
     // Pannable caps render at the fitted oneU; previews use the fixed prop.
     const effOneU = pannable ? fitU : oneU
@@ -302,6 +346,10 @@ const PhysicalLayoutCanvasImpl = ({
         () => ({ boardW: rightMost * effOneU, boardH: bottomMost * effOneU }),
         [rightMost, bottomMost, effOneU],
     )
+    // A case's top bezel is deeper than its bottom one, so centring the keys
+    // would leave the case sitting high. Nudge the board down by half
+    // the difference, so the whole case is centred on the stage.
+    const caseShift = bezels ? ((bezels.top - bezels.bottom) / 2) * effOneU : 0
 
     // For the pannable stage the board is already at its fitted size, so the
     // transform is just the relative zoom (1 = fitted, crisp). Previews still
@@ -365,11 +413,12 @@ const PhysicalLayoutCanvasImpl = ({
     // listener registers once (no `view` in deps) and a wheel gesture doesn't re-render
     // the key list per notch.
     useEffect((): (() => void) | void => {
-        if (!pannable) return
+        if (!pannable || fixedView) return
         const vp = viewportRef.current
         if (!vp) return
         let commitTimer: number | undefined
         const onWheel = (e: WheelEvent): void => {
+            if (wheelZoom === 'modifier' && !e.ctrlKey && !e.metaKey) return
             e.preventDefault()
             const rect = vp.getBoundingClientRect()
             const cur = viewRef.current
@@ -403,7 +452,7 @@ const PhysicalLayoutCanvasImpl = ({
             vp.removeEventListener('wheel', onWheel)
             window.clearTimeout(commitTimer)
         }
-    }, [pannable, clampPan, applyTransform])
+    }, [pannable, fixedView, wheelZoom, clampPan, applyTransform])
 
     // Drag-to-pan on empty stage space. A drag that starts on a key is left alone so
     // the key still selects on click.
@@ -654,7 +703,10 @@ const PhysicalLayoutCanvasImpl = ({
                                 ? `${p.encoder!.slot}:${p.encoder!.dir}`
                                 : undefined
                         }
-                        className="absolute data-[zoomer=true]:hover:z-[1000] leading-[0]"
+                        // A picked key's ring sits outside its cap: raise it
+                        // so the keys drawn after it don't cover the ring.
+                        className="absolute data-[picked=true]:z-[1] data-[zoomer=true]:hover:z-[1000] leading-[0]"
+                        data-picked={isSelected || isMultiSelected || undefined}
                         data-zoomer={hoverZoom}
                         style={posStyle as React.CSSProperties}
                     >
@@ -666,7 +718,7 @@ const PhysicalLayoutCanvasImpl = ({
                             pressed={!isEncoder && pressedKeys.has(idx)}
                             seen={!isEncoder && seenKeys.has(idx)}
                             richTooltip={tooltips && !isEncoder}
-                            capStyle={capStyle}
+                            capStyle={capLook}
                             colorMode={colorMode}
                             keyDisplayMode={keyDisplayMode}
                             showHeaderTag={showHeaderTag}
@@ -688,7 +740,7 @@ const PhysicalLayoutCanvasImpl = ({
             lightInputs,
             hoverZoom,
             tooltips,
-            capStyle,
+            capLook,
             colorMode,
             keyDisplayMode,
             showHeaderTag,
@@ -706,6 +758,7 @@ const PhysicalLayoutCanvasImpl = ({
                 {
                     height: boardH + 'px',
                     width: boardW + 'px',
+                    top: caseShift || undefined,
                     // Plain 2D transform — no translateZ/will-change/backface
                     // hints. Those promote the board to a composited layer with a
                     // fixed-resolution backing store, so zooming in scales a cached
@@ -722,8 +775,18 @@ const PhysicalLayoutCanvasImpl = ({
             onKeyDown={handleBoardKeyDown}
             onPointerDown={paintMode ? handleBoardPointerDown : undefined}
             onPointerOver={paintMode ? handleBoardPointerOver : undefined}
+            // the NovelKeys theme shows the key glow only on a lit board
+            data-lit-board={lightPlate || undefined}
             {...props}
         >
+            {bezels && (
+                <BoardCase
+                    board={nkBoard}
+                    positions={positions}
+                    oneU={effOneU}
+                    lights={lightPlate ? lightInputs : null}
+                />
+            )}
             {keysPositions}
         </div>
     )
@@ -732,34 +795,49 @@ const PhysicalLayoutCanvasImpl = ({
 
     // Show zoom relative to fit (100% = fitted), matching the design prototype.
     const livePct = Math.round(zoomLevel * 100)
+    // A fixed view takes no gestures, so a swipe over it scrolls the page
+    // (painting keys by touch still needs the swipe for itself).
+    const gestures = fixedView
+        ? {}
+        : {
+              onPointerDown,
+              onPointerMove,
+              onPointerUp,
+              onPointerCancel: onPointerUp,
+              onDoubleClick,
+          }
+    const stageClass =
+        'absolute inset-0 overflow-hidden flex items-center justify-center select-none' +
+        (!fixedView || paintMode ? ' touch-none' : '') +
+        (fixedView ? '' : ' cursor-grab active:cursor-grabbing')
     return (
-        <div
-            ref={viewportRef}
-            className="absolute inset-0 overflow-hidden flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onDoubleClick={onDoubleClick}
-        >
+        <div ref={viewportRef} className={stageClass} {...gestures}>
             {board}
-            <div
-                data-zoomhud="true"
-                className="absolute top-3 right-3 flex items-center gap-1 rounded-lg border border-border bg-card px-1 py-1 shadow-sm"
-            >
-                <ZoomButton label="Zoom out" onClick={() => zoomBy(1 / 1.15)}>
-                    <Minus className="size-4" />
-                </ZoomButton>
-                <span className="min-w-12 text-center text-xs font-mono tabular-nums text-muted-foreground">
-                    {livePct}%
-                </span>
-                <ZoomButton label="Zoom in" onClick={() => zoomBy(1.15)}>
-                    <Plus className="size-4" />
-                </ZoomButton>
-                <ZoomButton label="Reset view" onClick={() => setView(null)}>
-                    <Maximize2 className="size-4" />
-                </ZoomButton>
-            </div>
+            {zoomHud && !fixedView && (
+                <div
+                    data-zoomhud="true"
+                    className="absolute top-3 right-3 flex items-center gap-1 rounded-lg border border-border bg-card px-1 py-1 shadow-sm"
+                >
+                    <ZoomButton
+                        label="Zoom out"
+                        onClick={() => zoomBy(1 / 1.15)}
+                    >
+                        <Minus className="size-4" />
+                    </ZoomButton>
+                    <span className="min-w-12 text-center text-xs font-mono tabular-nums text-muted-foreground">
+                        {livePct}%
+                    </span>
+                    <ZoomButton label="Zoom in" onClick={() => zoomBy(1.15)}>
+                        <Plus className="size-4" />
+                    </ZoomButton>
+                    <ZoomButton
+                        label="Reset view"
+                        onClick={() => setView(null)}
+                    >
+                        <Maximize2 className="size-4" />
+                    </ZoomButton>
+                </div>
+            )}
         </div>
     )
 }

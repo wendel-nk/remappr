@@ -22,6 +22,11 @@ const THEME_SWATCH: Record<
     ThemeName,
     { name: string; bg: string; primary: string }
 > = {
+    novelkeys: {
+        name: 'NovelKeys',
+        bg: '#141414',
+        primary: '#0099DB',
+    },
     default: {
         name: 'Default',
         bg: 'oklch(0.21 0 0)',

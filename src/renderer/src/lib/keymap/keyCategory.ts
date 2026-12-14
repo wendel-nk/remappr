@@ -46,8 +46,11 @@ export const CATEGORY_META: Record<
 // Per-layer accent hues (Base/Lower/Raise/Nav…), matching the design's
 // LAYER_ACCENTS. Shared by the layer picker, the colour rail, and the stage pill.
 export const LAYER_ACCENT_HUES = [286, 210, 152, 80]
-export const layerAccent = (index: number): string =>
-    `oklch(0.7 0.15 ${LAYER_ACCENT_HUES[index % LAYER_ACCENT_HUES.length]})`
+// A theme can set its own through --layer-0…--layer-3.
+export const layerAccent = (index: number): string => {
+    const i = index % LAYER_ACCENT_HUES.length
+    return `var(--layer-${i}, oklch(0.7 0.15 ${LAYER_ACCENT_HUES[i]}))`
+}
 
 export interface CategoryStyle {
     /** legend / text colour */
@@ -83,12 +86,15 @@ export function catStyle(cat: KeyCategory, mode: ColorMode): CategoryStyle {
     // dark mode keeps the design's deep faces + light legends; light mode flips to
     // pale faces + dark legends. Hue + chroma stay fixed so the function colour
     // coding means the same in both modes.
+    //
+    // A theme can swap in its own palette: --cat-legend and --cat-face for
+    // every tinted cap, --cat-<category> for the edge and dot.
     return {
-        legend: `oklch(var(--cap-legend-l) ${0.14 * (vivid ? 1 : 0.85)} ${hue})`,
-        face: `oklch(var(--cap-face-l) ${0.055 * sat} ${hue})`,
-        faceTop: `oklch(var(--cap-face-top-l) ${0.06 * sat} ${hue})`,
-        edge: `oklch(var(--cap-edge-l) 0.16 ${hue})`,
-        dot: `oklch(var(--cap-dot-l) 0.16 ${hue})`,
+        legend: `var(--cat-legend, oklch(var(--cap-legend-l) ${0.14 * (vivid ? 1 : 0.85)} ${hue}))`,
+        face: `var(--cat-face, oklch(var(--cap-face-l) ${0.055 * sat} ${hue}))`,
+        faceTop: `var(--cat-face, oklch(var(--cap-face-top-l) ${0.06 * sat} ${hue}))`,
+        edge: `var(--cat-${cat}, oklch(var(--cap-edge-l) 0.16 ${hue}))`,
+        dot: `var(--cat-${cat}, oklch(var(--cap-dot-l) 0.16 ${hue}))`,
     }
 }
 
@@ -144,6 +150,12 @@ export function categoryForUsage(usage: number | undefined): KeyCategory {
 // Transparent / empty bindings — ZMK behaviour references plus the QMK-family
 // keycode tokens (bindingPrefix carries the wire token there).
 const TRANS_PREFIXES = new Set(['&trans', '&none', 'kc_trns', 'kc_no'])
+
+/** A transparent binding (ZMK &trans, QMK KC_TRNS, the demo firmware's bare
+ *  "trans"): the key does what the layer below does. &none / KC_NO are not
+ *  transparent; those keys do nothing. */
+export const isTransparentBinding = (actionLabel?: string): boolean =>
+    /^(&?trans|kc_trns)$/i.test(actionLabel?.trim() ?? '')
 
 // Binding-prefix groups (ZMK behaviour references).
 const LAYER_PREFIXES = new Set([

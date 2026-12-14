@@ -12,6 +12,7 @@ import { Button } from '@/ui/button'
 import { saveWithToast } from '@/lib/saveWithToast'
 
 import { EntryCard, HexChip, Pair } from '../_shared/EntryCard'
+import { KeycodeField } from '../_shared/KeycodeField'
 import { IndexInput } from '../_shared/IndexInput'
 import { type OptionDef, OptionGrid } from '../_shared/OptionGrid'
 import { useDynamicEntry } from '../_shared/useDynamicEntry'
@@ -74,7 +75,8 @@ export function KeyOverrideTab({ service, count, opened }: Props): JSX.Element {
                 <>
                     <EntryCard index={idx} accentHue={152}>
                         <Pair label="Trigger">
-                            <HexChip
+                            <KeycodeField
+                                label="Trigger"
                                 value={entry.trigger}
                                 onChange={(v) =>
                                     setEntry({ ...entry, trigger: v })
@@ -92,7 +94,8 @@ export function KeyOverrideTab({ service, count, opened }: Props): JSX.Element {
                         </Pair>
                         <ArrowRight className="mb-2 size-3.5 text-muted-foreground" />
                         <Pair label="Replace with">
-                            <HexChip
+                            <KeycodeField
+                                label="Replace with"
                                 value={entry.replacement}
                                 onChange={(v) =>
                                     setEntry({ ...entry, replacement: v })

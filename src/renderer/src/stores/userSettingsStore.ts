@@ -8,7 +8,7 @@ export type KeyDisplayMode = 'displayName' | 'binding' | 'hidden'
  *  needs no change here. `null` = the user hasn't chosen; the UI then falls
  *  back to the first registered family (see lib/adapterCategories). */
 export type AdapterCategory = string
-export type CapStyle = 'flat' | 'sculpted' | 'mono' | 'glass'
+export type CapStyle = 'nk65' | 'flat' | 'sculpted' | 'mono' | 'glass'
 export type ColorCodingMode = 'off' | 'subtle' | 'vivid'
 export type WorkspaceMode = 'workbench' | 'inspector' | 'command'
 
@@ -53,12 +53,15 @@ const useUserSettingsStore = create<UserSettingsState>()(
             (set, get) => ({
                 theme: 'light',
                 autosave: false,
-                autoLoadLayout: false,
+                // On: VIA can't report where its keys sit, so without a looked-up
+                // definition a NovelKeys VIA board (Classic TKL, NK65, NK87…)
+                // would be drawn as a placeholder grid.
+                autoLoadLayout: true,
                 autoRestoreProfile: false,
                 autoConnectDeviceId: null,
                 keyDisplayMode: {},
                 preferredAdapterCategory: null,
-                capStyle: 'sculpted',
+                capStyle: 'nk65',
                 colorMode: 'subtle',
                 workspace: 'workbench',
                 seenBuilderTour: false,
@@ -96,7 +99,7 @@ const useUserSettingsStore = create<UserSettingsState>()(
             {
                 name: 'user-settings-store',
                 storage: createJSONStorage(() => localStorage),
-                version: 8,
+                version: 10,
                 migrate: (persisted: unknown, version: number) => {
                     if (!persisted || typeof persisted !== 'object') {
                         return persisted as Partial<UserSettingsState>
@@ -178,6 +181,20 @@ const useUserSettingsStore = create<UserSettingsState>()(
                         if (typeof p.autoConnectDeviceId !== 'string') {
                             p.autoConnectDeviceId = null
                         }
+                    }
+                    if (version < 9) {
+                        // NovelKeys retheme: the NK65v2 cap is now the default.
+                        // Move the old default ('sculpted') over; leave a
+                        // deliberately chosen flat/mono/glass alone.
+                        if (p.capStyle === 'sculpted') {
+                            p.capStyle = 'nk65'
+                        }
+                    }
+                    if (version < 10) {
+                        // NovelKeys retheme: layout lookup is now on by default.
+                        // It used to be off, so a stored "off" is almost always
+                        // the old default rather than a choice; turn it on once.
+                        p.autoLoadLayout = true
                     }
                     return p as Partial<UserSettingsState>
                 },

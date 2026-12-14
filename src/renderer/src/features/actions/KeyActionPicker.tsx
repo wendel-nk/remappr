@@ -1,5 +1,12 @@
 // Pattern check: no GoF pattern (-) — rejected — picker state container over neutral KeyAction/ActionType, dispatches on slot.kind, no abstraction needed.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useState,
+} from 'react'
 import { toast } from 'sonner'
 import type { ActionSlot, ActionType, KeyAction } from '@firmware/types'
 import type { KeycodeCodec } from '@firmware/codec'
@@ -7,6 +14,8 @@ import type { KeyCatalog } from '@firmware/catalog/types'
 import { ActionTypeSelector } from './ActionTypeSelector'
 import { ActionSlotsPicker } from './ActionSlotsPicker'
 import { SlotBar, type SlotDescriptor } from './SlotBar'
+import { useKeyPickerLook } from './keyPickerLook'
+import { LABEL } from '@/features/sections/styles'
 import {
     behaviorRefFor,
     defaultForSlot,
@@ -37,6 +46,11 @@ export interface KeyActionPickerProps {
     codec?: KeycodeCodec
     /** Optional firmware-filtered catalog forwarded to the keycode grid. */
     catalog?: KeyCatalog
+    /** The NovelKeys key editor's header, around its Action menu: `lead`
+     *  before it (the selected key), `trail` after (hint, Clear key). Only
+     *  shown in the 'nk' picker look. */
+    lead?: ReactNode
+    trail?: ReactNode
 }
 
 // pattern-check: skip mechanical move of pure slot helpers to sibling utils
@@ -47,7 +61,11 @@ export const KeyActionPicker = ({
     onChange,
     codec,
     catalog,
+    lead,
+    trail,
 }: KeyActionPickerProps): JSX.Element => {
+    const nk = useKeyPickerLook() === 'nk'
+    const selectorId = useId()
     // Reverse-map the committed action to a (possibly composite) selection: a key
     // bound to &mkp / &mmv / &msc re-selects the unified Mouse type + its command.
     const resolved = useMemo(
@@ -241,6 +259,62 @@ export const KeyActionPicker = ({
         return out
     }, [isHoldTap, visible, params])
 
+    const slotsPicker = visible.length > 0 && (
+        <ActionSlotsPicker
+            slots={visible}
+            values={params}
+            layers={layers}
+            activeSlotIndex={safeActive}
+            onSlotChanged={handleSlotChanged}
+            onActionChosen={handleTypeSelected}
+            highlightedKeys={highlightedKeys}
+            codec={codec}
+            catalog={catalog}
+            typeIcon={actionType?.icon}
+        />
+    )
+
+    // The NovelKeys key editor: one header row (selected key, Action menu,
+    // tap/hold slots, hint and Clear key), then the slot's picker full width.
+    if (nk)
+        return (
+            <div className="flex w-full flex-col">
+                <div className="flex flex-wrap items-center gap-x-7 gap-y-4 border-b border-border px-5 py-4">
+                    {lead}
+                    <div className="flex flex-col gap-1.5">
+                        <label
+                            id={`${selectorId}-label`}
+                            htmlFor={selectorId}
+                            className={LABEL}
+                        >
+                            Action
+                        </label>
+                        <ActionTypeSelector
+                            id={selectorId}
+                            labelledBy={`${selectorId}-label ${selectorId}`}
+                            actionTypes={actionTypes}
+                            hideIds={dropdownHidden}
+                            selectedId={kind}
+                            onSelect={handleTypeSelected}
+                            placeholder="Choose an action"
+                            className="h-11 w-auto min-w-[260px] rounded-none px-3.5 text-[14px] font-semibold"
+                        />
+                    </div>
+                    {isHoldTap && (
+                        <SlotBar
+                            slots={slotBarSlots}
+                            activeSlotId={String(safeActive)}
+                            onActivate={(id) =>
+                                setActiveSlotIndex(parseInt(id))
+                            }
+                        />
+                    )}
+                    {trail}
+                </div>
+                {slotsPicker}
+            </div>
+        )
+
     return (
         <div className="flex flex-col w-full gap-3">
             <div className="flex flex-row flex-wrap gap-3 items-center">
@@ -259,22 +333,7 @@ export const KeyActionPicker = ({
                     />
                 )}
             </div>
-            {visible.length > 0 && (
-                <div className="flex-1">
-                    <ActionSlotsPicker
-                        slots={visible}
-                        values={params}
-                        layers={layers}
-                        activeSlotIndex={safeActive}
-                        onSlotChanged={handleSlotChanged}
-                        onActionChosen={handleTypeSelected}
-                        highlightedKeys={highlightedKeys}
-                        codec={codec}
-                        catalog={catalog}
-                        typeIcon={actionType?.icon}
-                    />
-                </div>
-            )}
+            {slotsPicker && <div className="flex-1">{slotsPicker}</div>}
         </div>
     )
 }

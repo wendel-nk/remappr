@@ -1,6 +1,7 @@
-// Pattern check: Strategy (Tier 1) — extended — per-cap-style chrome (flat/sculpted/mono/
-// glass) is chosen at runtime from a style-builder map keyed by capStyle; each builder
-// produces its own skirt/face/content geometry behind one CapChrome interface.
+// Pattern check: Strategy (Tier 1) — extended — per-cap-style chrome (nk65/classic/flat/
+// sculpted/mono/glass) is chosen at runtime from a style-builder map keyed by the cap
+// look; each builder produces its own skirt/face/content geometry behind one CapChrome
+// interface.
 //
 // Anatomy ported from the "Unified Keycap" (RKey) design: header top-left, a
 // centred legend, modifier CHIPS stacked above the legend for chords (joined by
@@ -14,17 +15,36 @@ import type { KeyLightInput } from '@/features/lighting/engine'
 import { glyphNode } from './keyGlyph'
 import { LegendParts } from './LegendParts'
 import { hasResolvableIcon, legendPartsLength } from './legendIcons'
+import {
+    legendTextLength,
+    NK65_CAP,
+    NK65_LEGEND_FONT,
+    nk65LegendFor,
+    nk65TapLegend,
+} from './nk65/nk65'
+import { Nk65LegendFace, Nk65TextFace } from './nk65/Nk65Legend'
+import {
+    CLASSIC_CAP,
+    CLASSIC_LEGEND_FONT,
+    classicLegendFor,
+    classicTapLegend,
+} from './classicTkl/classicTkl'
+import { ClassicLegendFace, ClassicTextFace } from './classicTkl/ClassicLegend'
+import { type CapLook, capLookFor } from './nkBoard'
+import { useNkBoard } from './useNkBoard'
 import useUserSettingsStore, {
     type CapStyle,
     type KeyDisplayMode,
 } from '@/stores/userSettingsStore'
 import useConnectionStore from '@/stores/connectionStore'
+import { usageGlyph } from '@/lib/actions/hidUsages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip'
 import {
     CATEGORY_META,
     catStyle,
     type ColorMode,
     heatColor,
+    isTransparentBinding,
     type KeyCategory,
 } from '@/lib/keymap/keyCategory'
 
@@ -198,13 +218,87 @@ interface CapChrome {
     mono: boolean
 }
 
+/** Per-key facts a cap style may draw from besides its colours. */
+interface CapInfo {
+    /** The set's second colour at this position: the NK65v2's berry Esc and
+     *  Enter, the Classic TKL's greige keys (see KeyCapLegend.accentCap). */
+    accent: boolean
+    /** Transparent key: nothing of its own to print. */
+    thru: boolean
+}
+
+const NK65 = NK65_CAP
+const CLASSIC = CLASSIC_CAP
+
+// The stock caps' face (the NK65v2's and the Classic TKL's): inset from the
+// skirt like the real cap's top (thicker front edge). Shared by the face
+// surface and the legend layer.
+const stockFaceBox = (oneU: number): CSSProperties => ({
+    position: 'absolute',
+    top: oneU * 0.05,
+    left: oneU * 0.11,
+    right: oneU * 0.11,
+    bottom: oneU * 0.17,
+})
+
 // One builder per cap style. Geometry follows the RKey design (rad = 0.16U,
 // faceRad = 0.115U, inner face inset, content padding); surfaces stay theme-aware
 // through the FaceColors above.
 const CAP_CHROME: Record<
-    'flat' | 'sculpted' | 'mono' | 'glass',
-    (F: FaceColors, oneU: number) => CapChrome
+    CapLook,
+    (F: FaceColors, oneU: number, info: CapInfo) => CapChrome
 > = {
+    nk65: (F, oneU, info) => ({
+        className: '',
+        style: {
+            borderRadius: Math.round(oneU * 0.08),
+            background: F.heat
+                ? F.edge
+                : info.accent
+                  ? NK65.accentSkirt
+                  : NK65.skirt,
+        },
+        face: {
+            ...stockFaceBox(oneU),
+            borderRadius: Math.round(oneU * 0.06),
+            // A pass-through key has no face colour of its own: it reads as an
+            // empty slot showing the skirt.
+            background: F.heat
+                ? F.face
+                : info.thru
+                  ? 'transparent'
+                  : info.accent
+                    ? NK65.accentFace
+                    : NK65.face,
+        },
+        content: stockFaceBox(oneU),
+        mono: false,
+    }),
+    // The Classic TKL's caps: cream, or greige where the set has greige keys.
+    classic: (F, oneU, info) => ({
+        className: '',
+        style: {
+            borderRadius: Math.round(oneU * 0.08),
+            background: F.heat
+                ? F.edge
+                : info.accent
+                  ? CLASSIC.greigeSkirt
+                  : CLASSIC.skirt,
+        },
+        face: {
+            ...stockFaceBox(oneU),
+            borderRadius: Math.round(oneU * 0.06),
+            background: F.heat
+                ? F.face
+                : info.thru
+                  ? 'transparent'
+                  : info.accent
+                    ? CLASSIC.greigeFace
+                    : CLASSIC.face,
+        },
+        content: stockFaceBox(oneU),
+        mono: false,
+    }),
     flat: (F, oneU) => ({
         className: '',
         style: {
@@ -298,7 +392,9 @@ interface KeyButtonViewProps extends Omit<
     KeyButtonProps,
     'capStyleOverride' | 'colorModeOverride'
 > {
-    capStyle: CapStyle
+    /** The caps to draw: a cap style, or the Classic TKL's stock caps (see
+     *  capLookFor). */
+    capStyle: CapLook
     colorMode: ColorMode
     keyDisplayMode: KeyDisplayMode
 }
@@ -330,6 +426,10 @@ const KeyButtonViewImpl = ({
     showHeaderTag = true,
     showCategoryDot = true,
     light = null,
+    hidUsage,
+    accentCap = false,
+    passThrough,
+    legendParts,
     ...props
 }: PropsWithChildren<KeyButtonViewProps>): JSX.Element => {
     const size = makeSize(props, oneU)
@@ -414,17 +514,30 @@ const KeyButtonViewImpl = ({
     if (pressCount != null) tipRows.push(['Presses', String(pressCount)])
 
     const F = resolveFaceColors(category, colorMode, heat)
-    const chrome = CAP_CHROME[capStyle](F, oneU)
+    // A stock keycap set, printed like the real caps: the NK65v2's or the
+    // Classic TKL's. SET is its legend, pressed and selection colours.
+    const classic = capStyle === 'classic'
+    const nk = capStyle === 'nk65' || classic
+    const SET = classic ? CLASSIC : NK65
+    const thru =
+        !!passThrough ||
+        isTransparentBinding(actionLabel) ||
+        header === 'Transparent'
+    const chrome = CAP_CHROME[capStyle](F, oneU, {
+        accent: accentCap,
+        thru,
+    })
     const sculpted = capStyle === 'sculpted'
 
     // Outer border-radius for the underglow layer, matched per cap style so the
     // glow tracks the skirt edge. Skipped while the heatmap is coloring the cap.
-    const lightRad =
-        capStyle === 'sculpted' || capStyle === 'glass'
-            ? Math.max(5, Math.round(oneU * 0.16))
-            : capStyle === 'mono'
-              ? Math.max(4, Math.round(oneU * 0.11))
-              : Math.max(4, Math.round(oneU * 0.12))
+    const lightRad = nk
+        ? Math.max(4, Math.round(oneU * 0.08))
+        : capStyle === 'sculpted' || capStyle === 'glass'
+          ? Math.max(5, Math.round(oneU * 0.16))
+          : capStyle === 'mono'
+            ? Math.max(4, Math.round(oneU * 0.11))
+            : Math.max(4, Math.round(oneU * 0.12))
     const lightEl =
         light && light.cfg.enabled && heat == null ? (
             <KeyLight
@@ -452,22 +565,32 @@ const KeyButtonViewImpl = ({
     const accentEdge = accentStyle?.edge ?? F.edge
 
     // Selected ring + pressed (live) state stack on top of the cap chrome.
+    // The stock caps take an outline in the selection colour instead of a glow.
     const ringStyle: CSSProperties = selected
-        ? {
-              boxShadow: `0 0 0 2px var(--background), 0 0 0 4px var(--primary), 0 0 ${oneU * 0.5}px color-mix(in oklch, var(--primary) 55%, transparent)`,
-          }
+        ? nk
+            ? { outline: `3px solid ${SET.select}`, outlineOffset: 2 }
+            : {
+                  boxShadow: `0 0 0 2px var(--background), 0 0 0 4px var(--primary), 0 0 ${oneU * 0.5}px color-mix(in oklch, var(--primary) 55%, transparent)`,
+              }
         : multiSelected
-          ? {
-                boxShadow: `0 0 0 2px var(--background), 0 0 0 3px color-mix(in oklch, var(--primary) 70%, transparent)`,
-            }
+          ? nk
+              ? {
+                    outline: `2px solid color-mix(in oklch, ${SET.select} 70%, transparent)`,
+                    outlineOffset: 2,
+                }
+              : {
+                    boxShadow: `0 0 0 2px var(--background), 0 0 0 3px color-mix(in oklch, var(--primary) 70%, transparent)`,
+                }
           : {}
-    const pressedStyle: CSSProperties = pressed
-        ? {
-              background:
-                  'linear-gradient(180deg, oklch(0.72 0.18 150), oklch(0.6 0.18 150))',
-              boxShadow: `0 0 ${oneU * 0.6}px color-mix(in oklch, oklch(0.7 0.2 150) 70%, transparent)`,
-          }
-        : {}
+    // The stock caps show a press on the face (below), keeping their skirt.
+    const pressedStyle: CSSProperties =
+        pressed && !nk
+            ? {
+                  background:
+                      'linear-gradient(180deg, oklch(0.72 0.18 150), oklch(0.6 0.18 150))',
+                  boxShadow: `0 0 ${oneU * 0.6}px color-mix(in oklch, oklch(0.7 0.2 150) 70%, transparent)`,
+              }
+            : {}
 
     // Key Test "tested" ring: persistent green outline for keys already seen this
     // sweep. Suppressed while actively pressed (the flash takes over) or selected.
@@ -663,6 +786,97 @@ const KeyButtonViewImpl = ({
         body = tapGroup
     }
 
+    // ── The stock caps (NK65v2, Classic TKL): the set's printing where it
+    // has one, else Remappr's text, set the same way. A pass-through key
+    // shows, dimmed, what it passes to. A tap-hold adds its hold along the
+    // bottom edge; a chord, its modifiers top-right. The type tag and dot are
+    // left off, as on the real caps. ──
+    let nkLayer: React.ReactNode = null
+    if (nk) {
+        const shownUsage = thru ? passThrough?.hidUsage : hidUsage
+        const text = thru
+            ? (passThrough?.tapText ?? '')
+            : shownUsage != null
+              ? usageGlyph(shownUsage)
+              : (tapText ?? '')
+        const textLength = text
+            ? text.length
+            : (legendTextLength(tapNode) ?? tapLen)
+        const textContent =
+            !thru && (iconParts ?? legendParts) ? (
+                <LegendParts parts={(iconParts ?? legendParts)!} />
+            ) : (
+                text || tapNode
+            )
+        const nkStock = classic ? undefined : nk65LegendFor(shownUsage)
+        const classicStock = classic ? classicLegendFor(shownUsage) : undefined
+        const face = nkStock ? (
+            <Nk65LegendFace
+                legend={holdTap ? nk65TapLegend(nkStock) : nkStock}
+                u={oneU}
+            />
+        ) : classicStock ? (
+            <ClassicLegendFace
+                legend={holdTap ? classicTapLegend(classicStock) : classicStock}
+                u={oneU}
+            />
+        ) : thru && !text ? null : classic ? (
+            <ClassicTextFace length={textLength} u={oneU}>
+                {textContent}
+            </ClassicTextFace>
+        ) : (
+            <Nk65TextFace length={textLength} u={oneU}>
+                {textContent}
+            </Nk65TextFace>
+        )
+        const small: CSSProperties = {
+            position: 'absolute',
+            fontFamily: classic ? CLASSIC_LEGEND_FONT : NK65_LEGEND_FONT,
+            fontWeight: classic ? 500 : 600,
+            lineHeight: 1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            maxWidth: `calc(100% - ${oneU * 0.17}px)`,
+        }
+        nkLayer = (
+            <div
+                aria-hidden
+                style={{
+                    ...chrome.content,
+                    color: pressed ? '#fff' : thru ? SET.thru : SET.legend,
+                }}
+            >
+                {face}
+                {holdTap && !thru ? (
+                    <span
+                        style={{
+                            ...small,
+                            left: oneU * 0.085,
+                            bottom: oneU * 0.06,
+                            fontSize: Math.max(7, oneU * 0.13),
+                            color: pressed ? '#fff' : SET.thru,
+                        }}
+                    >
+                        {holdTap.hold}
+                    </span>
+                ) : null}
+                {hasChips && !thru ? (
+                    <span
+                        style={{
+                            ...small,
+                            right: oneU * 0.085,
+                            top: oneU * 0.075,
+                            fontSize: Math.max(7, oneU * 0.15),
+                            letterSpacing: '.04em',
+                        }}
+                    >
+                        {mods!.map((m) => MOD_GLYPH[m] ?? m).join('')}
+                    </span>
+                ) : null}
+            </div>
+        )
+    }
+
     const buttonEl = (
         <button
             type="button"
@@ -679,71 +893,90 @@ const KeyButtonViewImpl = ({
                 pressed ? 'text-white translate-y-[2px]' : ''
             }`}
         >
-            {chrome.face && !pressed && <div style={chrome.face} aria-hidden />}
+            {chrome.face && (!pressed || nk) && (
+                <div
+                    style={
+                        nk && pressed
+                            ? { ...chrome.face, background: SET.pressed }
+                            : chrome.face
+                    }
+                    aria-hidden
+                />
+            )}
             {chrome.accentBar && <div style={chrome.accentBar} aria-hidden />}
             {/* RGB-simulation underglow (above the face, below the legend) */}
             {lightEl}
-            {/* content layer (sits inside the lit face for sculpted) */}
-            <div className="absolute flex flex-col" style={chrome.content}>
-                {/* header / shift-or-dot row */}
-                <div
-                    className="flex items-center justify-between leading-none"
-                    style={{ height: S * 0.15, flexShrink: 0 }}
-                >
-                    {showHeaderTag && !headerHidden && effectiveHeader ? (
-                        <span
-                            className={`leading-none whitespace-nowrap overflow-hidden ${
-                                chrome.mono || isBindingMode
-                                    ? 'font-mono uppercase'
-                                    : 'font-keycap'
-                            }`}
-                            style={{
-                                fontSize: `${headerSize}px`,
-                                fontWeight: 700,
-                                letterSpacing:
+            {nk ? (
+                <>
+                    {nkLayer}
+                    {/* the printed art is aria-hidden: name the key here */}
+                    <span className="sr-only">
+                        {valueTitle ?? tapText ?? header}
+                    </span>
+                </>
+            ) : (
+                /* content layer (sits inside the lit face for sculpted) */
+                <div className="absolute flex flex-col" style={chrome.content}>
+                    {/* header / shift-or-dot row */}
+                    <div
+                        className="flex items-center justify-between leading-none"
+                        style={{ height: S * 0.15, flexShrink: 0 }}
+                    >
+                        {showHeaderTag && !headerHidden && effectiveHeader ? (
+                            <span
+                                className={`leading-none whitespace-nowrap overflow-hidden ${
                                     chrome.mono || isBindingMode
-                                        ? '.04em'
-                                        : '.02em',
-                                color: headerColor,
-                            }}
-                        >
-                            {effectiveHeader}
-                        </span>
-                    ) : (
-                        <span />
-                    )}
-                    {shift ? (
-                        <span
-                            style={{
-                                fontSize: shiftSize,
-                                fontWeight: 700,
-                                lineHeight: 1,
-                                color:
-                                    catStyle('num', colorMode).legend ??
-                                    F.legend,
-                            }}
-                        >
-                            {shift}
-                        </span>
-                    ) : showDot ? (
-                        <span
-                            aria-hidden
-                            style={{
-                                width: Math.max(4, oneU * 0.09),
-                                height: Math.max(4, oneU * 0.09),
-                                borderRadius: 99,
-                                background: F.edge,
-                                flexShrink: 0,
-                                boxShadow: `0 0 ${oneU * 0.12}px ${F.edge}`,
-                            }}
-                        />
-                    ) : (
-                        <span />
-                    )}
-                </div>
+                                        ? 'font-mono uppercase'
+                                        : 'font-keycap'
+                                }`}
+                                style={{
+                                    fontSize: `${headerSize}px`,
+                                    fontWeight: 700,
+                                    letterSpacing:
+                                        chrome.mono || isBindingMode
+                                            ? '.04em'
+                                            : '.02em',
+                                    color: headerColor,
+                                }}
+                            >
+                                {effectiveHeader}
+                            </span>
+                        ) : (
+                            <span />
+                        )}
+                        {shift ? (
+                            <span
+                                style={{
+                                    fontSize: shiftSize,
+                                    fontWeight: 700,
+                                    lineHeight: 1,
+                                    color:
+                                        catStyle('num', colorMode).legend ??
+                                        F.legend,
+                                }}
+                            >
+                                {shift}
+                            </span>
+                        ) : showDot ? (
+                            <span
+                                aria-hidden
+                                style={{
+                                    width: Math.max(4, oneU * 0.09),
+                                    height: Math.max(4, oneU * 0.09),
+                                    borderRadius: 99,
+                                    background: F.edge,
+                                    flexShrink: 0,
+                                    boxShadow: `0 0 ${oneU * 0.12}px ${F.edge}`,
+                                }}
+                            />
+                        ) : (
+                            <span />
+                        )}
+                    </div>
 
-                {body}
-            </div>
+                    {body}
+                </div>
+            )}
         </button>
     )
 
@@ -802,7 +1035,9 @@ export const KeyButton = (
     const keyDisplayModeMap = useUserSettingsStore((s) => s.keyDisplayMode)
     const capStyleSetting = useUserSettingsStore((s) => s.capStyle)
     const colorModeSetting = useUserSettingsStore((s) => s.colorMode)
-    const capStyle = capStyleOverride ?? capStyleSetting
+    // The NovelKeys style draws a Classic TKL in its own caps.
+    const board = useNkBoard()
+    const capStyle = capLookFor(capStyleOverride ?? capStyleSetting, board)
     const colorMode = colorModeOverride ?? colorModeSetting
     const keyDisplayMode =
         keyDisplayModeMap[firmware ?? '_default'] ??

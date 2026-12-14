@@ -6,7 +6,8 @@
 // toggle no longer re-renders the save pill and an undo push no longer re-renders
 // the dialog buttons. What stays here is genuinely header-level: window chrome,
 // the brand button and the cluster order.
-import { Blocks, Keyboard } from 'lucide-react'
+import { Blocks } from 'lucide-react'
+import { NovelKeysLogo } from '@/components/NovelKeysLogo'
 
 import useBuilderStore from '@/stores/builderStore'
 import useConnectionStore from '@/stores/connectionStore'
@@ -31,7 +32,7 @@ export function Header(): JSX.Element {
 
     return (
         <header
-            className="flex h-(--header-height) shrink-0 select-none items-center gap-1 border-b bg-card pl-2 transition-[width,height] ease-linear"
+            className="app-header flex h-(--header-height) shrink-0 select-none items-center gap-1 border-b bg-card pl-2 transition-[width,height] ease-linear"
             style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
         >
             {/* With the sidebar open, the window's top-left corner (and the
@@ -50,12 +51,7 @@ export function Header(): JSX.Element {
                             onClick={disconnect}
                             className="flex items-center gap-2 rounded-lg border border-transparent px-2 py-1 text-foreground transition-colors hover:bg-accent"
                         >
-                            <span className="grid size-7 place-items-center rounded-md bg-[linear-gradient(150deg,var(--primary),color-mix(in_oklch,var(--primary)_65%,#000))] text-white">
-                                <Keyboard className="size-4" />
-                            </span>
-                            <span className="text-[14.5px] font-bold">
-                                Remappr
-                            </span>
+                            <NovelKeysLogo className="h-[21px] w-auto text-[var(--nk-logo)]" />
                         </button>
                     </TooltipTrigger>
                     <TooltipContent>

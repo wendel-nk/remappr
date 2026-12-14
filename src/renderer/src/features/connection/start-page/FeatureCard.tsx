@@ -34,7 +34,7 @@ export function FeatureCard({
             <p className="mx-0 mb-4 mt-1.5 text-[13px] leading-normal text-muted-foreground">
                 {description}
             </p>
-            <div className="mt-auto">{action}</div>
+            <div className="mt-auto max-w-full">{action}</div>
         </div>
     )
 }

@@ -15,14 +15,26 @@ import type { RgbApi } from '@firmware/service'
 export const SECTIONS: {
     id: RgbSheetSection
     label: string
+    /** The tab label in the Lighting page's narrower panel. */
+    short: string
     icon: typeof Sun
 }[] = [
-    { id: 'backlight', label: 'Backlight', icon: Sun },
-    { id: 'perkey', label: 'Per-key RGB', icon: Grid3x3 },
-    { id: 'mix', label: 'Mix RGB', icon: Layers },
-    { id: 'underglow', label: 'Underglow', icon: Sparkles },
-    { id: 'indicator', label: 'Indicator Light', icon: CircleDot },
-    { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal },
+    { id: 'backlight', label: 'Backlight', short: 'Backlight', icon: Sun },
+    { id: 'perkey', label: 'Per-key RGB', short: 'Per-key', icon: Grid3x3 },
+    { id: 'mix', label: 'Mix RGB', short: 'Mix', icon: Layers },
+    { id: 'underglow', label: 'Underglow', short: 'Underglow', icon: Sparkles },
+    {
+        id: 'indicator',
+        label: 'Indicator Light',
+        short: 'Indicators',
+        icon: CircleDot,
+    },
+    {
+        id: 'advanced',
+        label: 'Advanced',
+        short: 'Advanced',
+        icon: SlidersHorizontal,
+    },
 ]
 
 export function sectionsForRgb(rgb: RgbApi | undefined): typeof SECTIONS {

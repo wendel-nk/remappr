@@ -63,6 +63,7 @@ export function TapDanceTab({
                     <EntryCard index={idx} accentHue={286}>
                         <Pair label="Tap">
                             <KeycodeField
+                                label="Tap"
                                 value={entry.onTap}
                                 onChange={(v) =>
                                     setEntry({ ...entry, onTap: v })
@@ -72,6 +73,7 @@ export function TapDanceTab({
                         <ArrowRight className="mb-2 size-3.5 text-muted-foreground" />
                         <Pair label="Hold">
                             <KeycodeField
+                                label="Hold"
                                 value={entry.onHold}
                                 onChange={(v) =>
                                     setEntry({ ...entry, onHold: v })
@@ -80,6 +82,7 @@ export function TapDanceTab({
                         </Pair>
                         <Pair label="Double tap">
                             <KeycodeField
+                                label="Double tap"
                                 value={entry.onDoubleTap}
                                 onChange={(v) =>
                                     setEntry({ ...entry, onDoubleTap: v })
@@ -88,6 +91,7 @@ export function TapDanceTab({
                         </Pair>
                         <Pair label="Tap + Hold">
                             <KeycodeField
+                                label="Tap + Hold"
                                 value={entry.onTapHold}
                                 onChange={(v) =>
                                     setEntry({ ...entry, onTapHold: v })

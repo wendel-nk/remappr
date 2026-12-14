@@ -20,6 +20,10 @@ export interface PreviewKey {
     hold?: string
     /** Action-type tag, e.g. "Key Press" / "Mod-Tap". */
     action?: string
+    /** The key's plain HID usage (its tap for a tap-hold), so the NK65v2 cap
+     *  style can print the stock legend. Absent from snapshots saved before
+     *  it was added; the next connect fills it in. */
+    usage?: number
 }
 
 /**
