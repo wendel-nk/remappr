@@ -31,6 +31,11 @@ export interface Nk65CapProps {
     icon?: string
     /** One key unit, in px. */
     u?: number
+    /** The key's size in key units (U), as on the keyboard: a wide key
+     *  (Space, Shift…) is drawn that wide, a tall one (keypad +) that tall.
+     *  A longer label can still widen a cap past its width. */
+    w?: number
+    h?: number
     /** Word-legend size in U (the board prints 0.17; a lone cap reads
      *  better a little larger). */
     word?: number
@@ -47,6 +52,8 @@ export function Nk65Cap(props: Nk65CapProps): JSX.Element {
         label,
         icon,
         u = 50,
+        w = 1,
+        h = 1,
         word = 0.23,
         className,
         style,
@@ -61,8 +68,8 @@ export function Nk65Cap(props: Nk65CapProps): JSX.Element {
             aria-hidden
             className={cn('inline-flex flex-none', className)}
             style={{
-                height: u,
-                minWidth: u,
+                height: u * h,
+                minWidth: u * w,
                 boxSizing: 'border-box',
                 padding: `${u * 0.05}px ${u * 0.11}px ${u * 0.17}px`,
                 borderRadius: u * 0.08,

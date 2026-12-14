@@ -8,7 +8,11 @@
 import type { ReactNode } from 'react'
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react'
 
-import { LeaveButton, StatusBarFrame } from '@/layout/shell/StatusBar'
+import {
+    DeviceName,
+    LeaveButton,
+    StatusBarFrame,
+} from '@/layout/shell/StatusBar'
 import useMouseStore from '@/stores/mouseStore'
 import { disconnectMouse } from './mouseSession'
 
@@ -79,10 +83,20 @@ export function MouseStatusBar(): JSX.Element {
                                     : 'size-2 rounded-full bg-[var(--nk-live)]'
                             }
                         />
-                        {recovery ? 'Update mode' : demo ? 'Demo' : 'Connected'}
+                        {product ? <DeviceName>{product}</DeviceName> : null}
                     </span>
                     <span className="text-[var(--nk-on-bar-sub)]">
-                        {[product, how, battery].filter(Boolean).join(' · ')}
+                        {[
+                            recovery
+                                ? 'Update mode'
+                                : demo
+                                  ? 'Demo'
+                                  : 'Connected',
+                            how,
+                            battery,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')}
                     </span>
                     <LeaveButton
                         demo={demo}

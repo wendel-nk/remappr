@@ -33,6 +33,17 @@ export type IconName =
     | 'volup'
     | 'voldn'
     | 'mute'
+    | 'playpause'
+    | 'prev'
+    | 'next'
+    | 'stop'
+    | 'ffwd'
+    | 'rewind'
+    | 'brup'
+    | 'brdn'
+
+/** A keypad arrow, printed small under its number. */
+export type PadArrow = 'up' | 'down' | 'left' | 'right'
 
 /** How a stock cap is printed. Sizes are fractions of one key unit (U). */
 export type Nk65Legend =
@@ -41,6 +52,9 @@ export type Nk65Legend =
     | { kind: 'row'; icon: IconName; word: string }
     | { kind: 'stack'; icon: IconName; word: string }
     | { kind: 'icon'; icon: IconName }
+    /** a keypad key: its number or symbol at the size of a letter, and
+     *  what it does with Num Lock off small on a second line */
+    | { kind: 'pad'; main: string; sub?: string; arrow?: PadArrow }
     | { kind: 'blank' }
 
 /** Each two-symbol key's shifted symbol, by its own (the NK65v2 and Classic
@@ -86,6 +100,50 @@ const STACK = (icon: IconName, word: string): Nk65Legend => ({
 })
 const ICON = (icon: IconName): Nk65Legend => ({ kind: 'icon', icon })
 
+/** The keypad (HID keyboard page 0x07), by usage id: each key's number or
+ *  symbol, and its second function (an arrow, or a word). Shared with the
+ *  Classic TKL caps so both styles set the keypad the same way. */
+export const KEYPAD: Readonly<
+    Record<number, { main: string; sub?: string; arrow?: PadArrow }>
+> = {
+    0x54: { main: '/' },
+    0x55: { main: '*' },
+    0x56: { main: '-' },
+    0x57: { main: '+' },
+    0x59: { main: '1', sub: 'End' },
+    0x5a: { main: '2', arrow: 'down' },
+    0x5b: { main: '3', sub: 'PgDn' },
+    0x5c: { main: '4', arrow: 'left' },
+    0x5d: { main: '5' },
+    0x5e: { main: '6', arrow: 'right' },
+    0x5f: { main: '7', sub: 'Home' },
+    0x60: { main: '8', arrow: 'up' },
+    0x61: { main: '9', sub: 'PgUp' },
+    0x62: { main: '0', sub: 'Ins' },
+    0x63: { main: '.', sub: 'Del' },
+    0x67: { main: '=' },
+    0x85: { main: ',' },
+}
+
+/** The media keys (HID consumer page 0x0C), by usage id: a flat line icon
+ *  each, drawn like the caps' other icons. Shared with the Classic TKL caps. */
+export const MEDIA_ICONS: Readonly<Record<number, IconName>> = {
+    0xcd: 'playpause',
+    0xb0: 'playpause', // Play, which the catalog folds into Play / pause
+    0xb1: 'playpause', // Pause, likewise
+    0xb5: 'next',
+    0xb6: 'prev',
+    0xb7: 'stop',
+    0xcc: 'stop', // Stop/Eject, folded into Stop
+    0xb3: 'ffwd',
+    0xb4: 'rewind',
+    0xe2: 'mute',
+    0xe9: 'volup',
+    0xea: 'voldn',
+    0x6f: 'brup',
+    0x70: 'brdn',
+}
+
 // HID keyboard page (0x07) usage id → printed legend.
 const KEYBOARD_PAGE: Record<number, Nk65Legend> = {
     0x29: ICON('esc'),
@@ -120,13 +178,14 @@ const KEYBOARD_PAGE: Record<number, Nk65Legend> = {
     .split('')
     .forEach((c, i) => (KEYBOARD_PAGE[0x04 + i] = char(c)))
 '1234567890'.split('').forEach((c, i) => (KEYBOARD_PAGE[0x1e + i] = char(c)))
+for (const [id, pad] of Object.entries(KEYPAD))
+    KEYBOARD_PAGE[Number(id)] = { kind: 'pad', ...pad }
+KEYBOARD_PAGE[0x58] = ROW('enter', 'Enter') // Keypad Enter
 
 // HID consumer page (0x0C) usage id → printed legend.
-const CONSUMER_PAGE: Record<number, Nk65Legend> = {
-    0xe9: ICON('volup'),
-    0xea: ICON('voldn'),
-    0xe2: ICON('mute'),
-}
+const CONSUMER_PAGE: Record<number, Nk65Legend> = {}
+for (const [id, icon] of Object.entries(MEDIA_ICONS))
+    CONSUMER_PAGE[Number(id)] = ICON(icon)
 
 /** The stock legend for a plain HID usage (modifier bits ignored), if the
  *  NK65v2 set prints one. */
@@ -182,6 +241,14 @@ export const ICON_ONLY: Partial<Record<IconName, number>> = {
     volup: 0.3,
     voldn: 0.3,
     mute: 0.3,
+    playpause: 0.3,
+    prev: 0.28,
+    next: 0.28,
+    stop: 0.24,
+    ffwd: 0.3,
+    rewind: 0.3,
+    brup: 0.32,
+    brdn: 0.32,
 }
 export const ROW_ICON: Partial<Record<IconName, number>> = {
     bksp: 0.26,
@@ -214,6 +281,7 @@ export const NK65_LEGEND_FONT = "'Readex Pro', Inter, system-ui, sans-serif"
 export function nk65TapLegend(legend: Nk65Legend): Nk65Legend {
     if (legend.kind === 'dual') return { kind: 'alpha', text: legend.bottom }
     if (legend.kind === 'stack') return ROW(legend.icon, legend.word)
+    if (legend.kind === 'pad') return { kind: 'alpha', text: legend.main }
     return legend
 }
 

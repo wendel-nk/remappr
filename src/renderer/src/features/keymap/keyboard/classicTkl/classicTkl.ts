@@ -12,7 +12,14 @@
 // draw these live in ClassicLegend.tsx; the case in ClassicCase.tsx.
 import { HID_USAGE_BY_CANONICAL } from '@firmware/catalog/entries'
 import { hidUsagePageAndIdFromUsage } from '@/lib/actions/hidUsages'
-import { NK65_CAP, SHIFTED } from '../nk65/nk65'
+import {
+    type IconName,
+    type PadArrow,
+    KEYPAD,
+    MEDIA_ICONS,
+    NK65_CAP,
+    SHIFTED,
+} from '../nk65/nk65'
 
 /** The caps' printed arrows. Tab's has a bar at each end, one per line. */
 export type ClassicIcon =
@@ -44,6 +51,11 @@ export type ClassicLegend =
     | { kind: 'tab'; word: string }
     /** an arrow alone (the arrow keys) */
     | { kind: 'icon'; icon: ClassicIcon }
+    /** a keypad key: its number at the size of a letter, its second
+     *  function small on a second line (as on the NK65v2 caps) */
+    | { kind: 'pad'; main: string; sub?: string; arrow?: PadArrow }
+    /** a media key: the same flat line icon the NK65v2 caps draw */
+    | { kind: 'media'; icon: IconName }
     /** nothing printed (Space) */
     | { kind: 'blank' }
 
@@ -60,8 +72,8 @@ const ROW = (icon: ClassicIcon, word: string): ClassicLegend => ({
 })
 const ICON = (icon: ClassicIcon): ClassicLegend => ({ kind: 'icon', icon })
 
-// HID keyboard page (0x07) usage id → printed legend. The set prints nothing
-// for the consumer page (media keys).
+// HID keyboard page (0x07) usage id → printed legend. The set prints no
+// keypad or media keys; those get the flat legends the NK65v2 caps use.
 const KEYBOARD_PAGE: Record<number, ClassicLegend> = {
     0x29: WORD('Esc'),
     0xe0: WORD('Control'),
@@ -98,6 +110,12 @@ const KEYBOARD_PAGE: Record<number, ClassicLegend> = {
 '-=[]\\'.split('').forEach((c, i) => (KEYBOARD_PAGE[0x2d + i] = char(c)))
 ";'`,./".split('').forEach((c, i) => (KEYBOARD_PAGE[0x33 + i] = char(c)))
 for (let i = 0; i < 12; i++) KEYBOARD_PAGE[0x3a + i] = WORD(`F${i + 1}`)
+for (const [id, pad] of Object.entries(KEYPAD))
+    KEYBOARD_PAGE[Number(id)] = { kind: 'pad', ...pad }
+KEYBOARD_PAGE[0x58] = ROW('enter', 'Enter') // Keypad Enter
+KEYBOARD_PAGE[0x7f] = { kind: 'media', icon: 'mute' }
+KEYBOARD_PAGE[0x80] = { kind: 'media', icon: 'volup' }
+KEYBOARD_PAGE[0x81] = { kind: 'media', icon: 'voldn' }
 
 const keyboardId = (usage: number | undefined): number | undefined => {
     if (usage == null) return undefined
@@ -110,8 +128,12 @@ const keyboardId = (usage: number | undefined): number | undefined => {
 export function classicLegendFor(
     usage: number | undefined,
 ): ClassicLegend | undefined {
-    const id = keyboardId(usage)
-    return id == null ? undefined : KEYBOARD_PAGE[id]
+    if (usage == null) return undefined
+    const [page, id] = hidUsagePageAndIdFromUsage(usage)
+    if ((page & 0xff) === 0x07) return KEYBOARD_PAGE[id]
+    if ((page & 0xff) === 0x0c && MEDIA_ICONS[id])
+        return { kind: 'media', icon: MEDIA_ICONS[id] }
+    return undefined
 }
 
 /** The stock printing for a key in the catalog, found by its canonical id
@@ -194,6 +216,7 @@ export const CLASSIC_GLYPH_SCALE: Record<string, number> = {
 export function classicTapLegend(legend: ClassicLegend): ClassicLegend {
     if (legend.kind === 'dual') return { kind: 'alpha', text: legend.bottom }
     if (legend.kind === 'tab') return WORD(legend.word)
+    if (legend.kind === 'pad') return { kind: 'alpha', text: legend.main }
     return legend
 }
 

@@ -134,9 +134,70 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
             <path d="m20.5 9.5-5 5" />
         </>
     ),
+    // The media keys: one colour, the same stroke, heads filled like the
+    // arrows (never the system's colour emoji).
+    playpause: (
+        <>
+            <path d="M3 6v12l8.5-6Z" {...FILLED} />
+            <path d="M15.5 6.5v11" />
+            <path d="M20.5 6.5v11" />
+        </>
+    ),
+    next: (
+        <>
+            <path d="M4.5 6v12l9-6Z" {...FILLED} />
+            <path d="M18.5 6v12" />
+        </>
+    ),
+    prev: (
+        <>
+            <path d="M19.5 6v12l-9-6Z" {...FILLED} />
+            <path d="M5.5 6v12" />
+        </>
+    ),
+    stop: <path d="M6 6h12v12H6Z" {...FILLED} />,
+    ffwd: (
+        <>
+            <path d="M2.5 6.5v11l9-5.5Z" {...FILLED} />
+            <path d="M12.5 6.5v11l9-5.5Z" {...FILLED} />
+        </>
+    ),
+    rewind: (
+        <>
+            <path d="M21.5 6.5v11l-9-5.5Z" {...FILLED} />
+            <path d="M11.5 6.5v11l-9-5.5Z" {...FILLED} />
+        </>
+    ),
+    brup: (
+        <>
+            <circle cx="12" cy="12" r="3.5" />
+            <path d="M12 2.5v2" />
+            <path d="M12 19.5v2" />
+            <path d="M2.5 12h2" />
+            <path d="M19.5 12h2" />
+            <path d="m5.3 5.3 1.4 1.4" />
+            <path d="m17.3 17.3 1.4 1.4" />
+            <path d="m5.3 18.7 1.4-1.4" />
+            <path d="m17.3 6.7 1.4-1.4" />
+        </>
+    ),
+    brdn: (
+        <>
+            <circle cx="12" cy="12" r="3.5" />
+            <path d="M12 5h.01" />
+            <path d="M12 19h.01" />
+            <path d="M5 12h.01" />
+            <path d="M19 12h.01" />
+            <path d="M7 7h.01" />
+            <path d="M17 17h.01" />
+            <path d="M7 17h.01" />
+            <path d="M17 7h.01" />
+        </>
+    ),
 }
 
-function CapIcon({
+/** One of the caps' line icons, in the legend's colour. */
+export function CapIcon({
     name,
     size,
 }: {
@@ -266,6 +327,28 @@ export function Nk65LegendFace({
                 >
                     <CapIcon name={legend.icon} size={u * 0.2} />
                     <span>{legend.word}</span>
+                </span>
+            )
+        case 'pad':
+            return (
+                <span
+                    style={{
+                        ...box,
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        padding: `${u * 0.065}px ${u * 0.085}px ${u * 0.07}px`,
+                        fontSize: u * 0.3,
+                    }}
+                >
+                    <span>{legend.main}</span>
+                    {legend.arrow ? (
+                        <CapIcon name={legend.arrow} size={u * 0.17} />
+                    ) : legend.sub ? (
+                        <span style={{ fontSize: u * Math.min(word, 0.18) }}>
+                            {legend.sub}
+                        </span>
+                    ) : null}
                 </span>
             )
         case 'icon':

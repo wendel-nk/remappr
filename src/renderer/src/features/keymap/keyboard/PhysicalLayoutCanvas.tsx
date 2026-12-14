@@ -18,6 +18,7 @@ import { LayoutZoom } from '@/lib/helpers'
 import type { ColorMode, KeyCategory } from '@/lib/keymap/keyCategory'
 import useUserSettingsStore, { type CapStyle } from '@/stores/userSettingsStore'
 import useConnectionStore from '@/stores/connectionStore'
+import useBoardUnitStore from '@/stores/boardUnitStore'
 import { useNkBoard } from './useNkBoard'
 import type { HsvColor } from '@firmware/service'
 import type { LegendPart } from '@firmware/paramLabel'
@@ -339,6 +340,20 @@ const PhysicalLayoutCanvasImpl = ({
 
     // Pannable caps render at the fitted oneU; previews use the fixed prop.
     const effOneU = pannable ? fitU : oneU
+
+    // The editor's stage shares its key unit, so the key picker draws its
+    // caps at the size they are on this board (cleared when it unmounts).
+    const setBoardOneU = useBoardUnitStore((s) => s.setOneU)
+    useEffect((): void | (() => void) => {
+        if (!pannable) return
+        setBoardOneU(fitU)
+    }, [pannable, fitU, setBoardOneU])
+    useEffect(
+        (): (() => void) => (): void => {
+            if (pannable) setBoardOneU(undefined)
+        },
+        [pannable, setBoardOneU],
+    )
     // Board pixel dims depend only on the bounds + fitted unit; memoized to keep the
     // value referentially stable across unrelated re-renders (clampPan/applyTransform
     // deps stay quiet when geometry is unchanged).

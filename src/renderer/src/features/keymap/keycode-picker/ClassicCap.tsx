@@ -25,6 +25,8 @@ export function ClassicCap({
     label,
     icon,
     u = 50,
+    w = 1,
+    h = 1,
     word = 0.23,
     className,
     style,
@@ -41,8 +43,8 @@ export function ClassicCap({
             aria-hidden
             className={cn('inline-flex flex-none', className)}
             style={{
-                height: u,
-                minWidth: u,
+                height: u * h,
+                minWidth: u * w,
                 boxSizing: 'border-box',
                 padding: `${u * 0.05}px ${u * 0.11}px ${u * 0.17}px`,
                 borderRadius: u * 0.08,
