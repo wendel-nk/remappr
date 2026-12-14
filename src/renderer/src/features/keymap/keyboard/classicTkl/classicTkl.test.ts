@@ -146,7 +146,24 @@ describe('classicLegendFor', () => {
     it('has nothing for keys the set does not print', () => {
         expect(classicLegendFor(undefined)).toBeUndefined()
         expect(classicLegendFor(kb(0x68))).toBeUndefined() // F13
-        expect(classicLegendFor((0x0c << 16) | 0xe9)).toBeUndefined() // Vol+
+        expect(classicLegendFor((0x0c << 16) | 0x183)).toBeUndefined() // AL Consumer Control Config
+    })
+
+    it('draws media keys as flat icons and keypad numbers large', () => {
+        expect(classicLegendFor((0x0c << 16) | 0xe9)).toEqual({
+            kind: 'media',
+            icon: 'volup',
+        })
+        expect(classicLegendFor((0x0c << 16) | 0xcd)).toEqual({
+            kind: 'media',
+            icon: 'playpause',
+        })
+        expect(classicLegendFor(kb(0x59))).toEqual({
+            kind: 'pad',
+            main: '1',
+            sub: 'End',
+        })
+        expect(classicLegendFor(kb(0x5d))).toEqual({ kind: 'pad', main: '5' })
     })
 })
 

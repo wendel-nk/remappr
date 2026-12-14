@@ -2,9 +2,10 @@
 // connection store and the shared save hook; nothing to abstract.
 //
 // The editor's top line, drawn as the store's black state bar. Left: the
-// keyboard and how it is connected, and Disconnect (Exit demo in the demo),
-// back to the start page. Right: whether edits are on the keyboard
-// yet, with Discard and Save when the firmware stages edits until saved. In
+// connected keyboard's name, first and brightest, then how it is connected,
+// and Disconnect (Exit demo in the demo), back to the start page. Right:
+// whether edits are on the keyboard yet, with Discard and Save when the
+// firmware stages edits until saved. In
 // the desktop app it is also the window's drag region, clear of the macOS
 // traffic lights, with the Windows/Linux window buttons at its end. The mouse
 // screens draw their own line in the same frame (StatusBarFrame).
@@ -52,6 +53,18 @@ export function StatusBarFrame({
                 <WindowControls />
             </div>
         </section>
+    )
+}
+
+/** The connected device's name, the brightest thing on the bar. */
+export function DeviceName({ children }: { children: ReactNode }): JSX.Element {
+    return (
+        <span
+            data-testid="connected-device-name"
+            className="text-[13px] font-bold tracking-[.06em] text-[var(--nk-on-bar)]"
+        >
+            {children}
+        </span>
     )
 }
 
@@ -139,10 +152,10 @@ export function StatusBar({ onLeave }: { onLeave: () => void }): JSX.Element {
                             aria-hidden
                             className="size-2 rounded-full bg-[var(--nk-live)]"
                         />
-                        {demo ? 'Demo' : node ? 'Node' : 'Connected'}
+                        <DeviceName>{name}</DeviceName>
                     </span>
                     <span className="text-[var(--nk-on-bar-sub)]">
-                        {name} · {link}
+                        {demo ? 'Demo' : node ? 'Node' : 'Connected'} · {link}
                     </span>
                     <LeaveButton demo={demo} onClick={onLeave} />
                 </>

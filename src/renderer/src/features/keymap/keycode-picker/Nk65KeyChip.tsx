@@ -8,10 +8,10 @@ import { NK65_CAP } from '@/features/keymap/keyboard/nk65/nk65'
 import { FOCUS } from '@/features/sections/styles'
 import { cn } from '@/lib/cn'
 import { Nk65Cap } from './Nk65Cap'
+import { DEFAULT_PICKER_U } from './useKeySizes'
 
-/** One key unit in px, and the word-legend size in U (the board prints
- *  0.17; a lone chip reads better a little larger). */
-const U = 50
+/** The word-legend size in U (the board prints 0.17; a lone chip reads
+ *  better a little larger). */
 const WORD = 0.23
 
 interface Nk65KeyChipProps {
@@ -26,6 +26,11 @@ interface Nk65KeyChipProps {
     onSelect: (keyCode: number) => void
     onClickOverride?: () => void
     isSelected?: boolean
+    /** One key unit in px (the editor board's, see useKeySizes). */
+    u?: number
+    /** The key's size in key units, as on the keyboard. */
+    w?: number
+    h?: number
 }
 
 export function Nk65KeyChip({
@@ -39,6 +44,9 @@ export function Nk65KeyChip({
     onSelect,
     onClickOverride,
     isSelected = false,
+    u = DEFAULT_PICKER_U,
+    w = 1,
+    h = 1,
 }: Nk65KeyChipProps): JSX.Element {
     const handleClick = (): void => {
         if (onClickOverride) {
@@ -65,7 +73,7 @@ export function Nk65KeyChip({
                         FOCUS,
                     )}
                     style={{
-                        borderRadius: U * 0.08,
+                        borderRadius: u * 0.08,
                         outline: isSelected
                             ? `3px solid ${NK65_CAP.select}`
                             : undefined,
@@ -77,7 +85,9 @@ export function Nk65KeyChip({
                         value={value}
                         label={label}
                         icon={icon}
-                        u={U}
+                        u={u}
+                        w={w}
+                        h={h}
                         word={WORD}
                     />
                 </button>

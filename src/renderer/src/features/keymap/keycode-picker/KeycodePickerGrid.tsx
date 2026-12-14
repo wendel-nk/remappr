@@ -21,6 +21,7 @@ import type { KeycodeCodec } from '@firmware/codec'
 import KeycodeButton from './KeycodeButton.tsx'
 import { Nk65KeyChip } from './Nk65KeyChip'
 import { emitFromState, idToModBit, isModifierKey } from './keycodePickerUtils'
+import { keySizeOf, useKeySizes } from './useKeySizes'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { Input } from '@/ui/input'
 
@@ -124,6 +125,9 @@ export function KeycodePickerGrid({
     // (Basic, Modifiers, Navigation…), with the same search and tab-follows-
     // value behaviour as the page tabs below.
     const nk = useKeyPickerLook() === 'nk'
+    // The NK editor draws each key at its size on the keyboard, in the
+    // board's own units.
+    const { onBoard: boardKeySizes, u: pickerU } = useKeySizes()
     const searchId = useId()
     const groups = useMemo(
         () => (nk ? nkKeyGroups(pages, (e) => valueByEntryId.get(e.id)) : []),
@@ -248,7 +252,8 @@ export function KeycodePickerGrid({
                 ? () =>
                       onActionChosen?.(behaviorKind, entry.behaviorRef?.params)
                 : undefined)
-        if (nk)
+        if (nk) {
+            const size = keySizeOf(entry, boardKeySizes)
             return (
                 <Nk65KeyChip
                     key={`${entry.id}-${keyIndex}`}
@@ -266,8 +271,12 @@ export function KeycodePickerGrid({
                             ? false
                             : isKeySelected(entryValue)
                     }
+                    u={pickerU}
+                    w={size.w}
+                    h={size.h}
                 />
             )
+        }
         return (
             <KeycodeButton
                 key={`${entry.id}-${keyIndex}`}
@@ -355,7 +364,7 @@ export function KeycodePickerGrid({
                                     <div className={`${LABEL} mb-2`}>
                                         {section.title}
                                     </div>
-                                    <div className="flex flex-wrap gap-1.5">
+                                    <div className="flex flex-wrap items-start gap-1.5">
                                         {entries.map(renderChip)}
                                     </div>
                                 </div>

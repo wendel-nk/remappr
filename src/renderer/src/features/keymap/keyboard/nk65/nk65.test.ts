@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { qmkCodec } from '@firmware/clients/qmk/codec'
-import { isNk65Name, nk65LegendFor, nk65LegendForEntry } from './nk65'
+import {
+    isNk65Name,
+    nk65LegendFor,
+    nk65LegendForEntry,
+    nk65TapLegend,
+} from './nk65'
 
 const idOf = (qmkCode: number): string => {
     const decoded = qmkCodec.decode(qmkCode)
@@ -38,6 +43,58 @@ describe('nk65LegendForEntry', () => {
         expect(nk65LegendForEntry(idOf(0x2c), 0x2c)?.kind).toBe('blank')
         expect(nk65LegendForEntry('no.such.key', 0)).toBe(undefined)
         expect(nk65LegendForEntry(undefined, 0x04)).toBe(undefined)
+    })
+})
+
+describe('media and keypad legends', () => {
+    const consumer = (id: number): number => (0x0c << 16) | id
+    const kb = (id: number): number => (0x07 << 16) | id
+
+    it('draws every playback key as a flat icon, never an emoji label', () => {
+        const icons = {
+            0xcd: 'playpause',
+            0xb5: 'next',
+            0xb6: 'prev',
+            0xb7: 'stop',
+            0xe2: 'mute',
+            0xe9: 'volup',
+            0xea: 'voldn',
+            0x6f: 'brup',
+            0x70: 'brdn',
+        }
+        for (const [id, icon] of Object.entries(icons))
+            expect(nk65LegendFor(consumer(Number(id)))).toEqual({
+                kind: 'icon',
+                icon,
+            })
+        // the picker's Play / pause entry finds it through its catalog id
+        expect(
+            nk65LegendForEntry('media.transport.play_pause', undefined),
+        ).toEqual({ kind: 'icon', icon: 'playpause' })
+    })
+
+    it('sets keypad numbers like the 5, the second function apart', () => {
+        expect(nk65LegendFor(kb(0x5d))).toEqual({ kind: 'pad', main: '5' })
+        expect(nk65LegendFor(kb(0x59))).toEqual({
+            kind: 'pad',
+            main: '1',
+            sub: 'End',
+        })
+        expect(nk65LegendFor(kb(0x60))).toEqual({
+            kind: 'pad',
+            main: '8',
+            arrow: 'up',
+        })
+        expect(nk65LegendFor(kb(0x58))).toEqual({
+            kind: 'row',
+            icon: 'enter',
+            word: 'Enter',
+        })
+        // a tap-hold's tap keeps only the number
+        expect(nk65TapLegend({ kind: 'pad', main: '7', sub: 'Home' })).toEqual({
+            kind: 'alpha',
+            text: '7',
+        })
     })
 })
 

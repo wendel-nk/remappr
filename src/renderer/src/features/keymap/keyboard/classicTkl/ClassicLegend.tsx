@@ -8,6 +8,8 @@ import {
     type ClassicIcon,
     type ClassicLegend,
 } from './classicTkl'
+import { CapIcon } from '../nk65/Nk65Legend'
+import { ICON_ONLY } from '../nk65/nk65'
 
 // The caps' printed arrows: lines stroked, heads filled. Each icon's height on
 // the cap is in key units (U); its stroke stays 0.03U whatever its size.
@@ -308,6 +310,45 @@ export function ClassicLegendFace({
                     }}
                 >
                     <CapArrow name={legend.icon} u={u} />
+                </span>
+            )
+        case 'media':
+            return (
+                <span
+                    style={{
+                        ...box,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                >
+                    <CapIcon
+                        name={legend.icon}
+                        size={u * (ICON_ONLY[legend.icon] ?? 0.28)}
+                    />
+                </span>
+            )
+        case 'pad':
+            return (
+                <span
+                    style={{
+                        ...box,
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        padding: `${u * 0.075}px ${u * 0.1}px ${u * 0.08}px`,
+                        fontSize: u * 0.31,
+                    }}
+                >
+                    <span>
+                        <Glyph c={legend.main} />
+                    </span>
+                    {legend.arrow ? (
+                        <CapArrow name={legend.arrow} u={u * 0.6} />
+                    ) : legend.sub ? (
+                        <span style={{ fontSize: u * Math.min(word, 0.18) }}>
+                            {legend.sub}
+                        </span>
+                    ) : null}
                 </span>
             )
         case 'blank':
