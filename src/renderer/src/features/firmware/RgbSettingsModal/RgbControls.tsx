@@ -6,6 +6,7 @@
 // never firmware bytes — so any source (sim store or device) drives the same UI.
 import { iconFor } from './effectIcons'
 import { NkRgbControls } from './NkRgbControls'
+import { ResetDefaultsButton } from './ResetDefaultsButton'
 import { useRgbLook } from './rgbLook'
 import { RgbSlider } from './RgbSlider'
 import { RgbToggle } from './RgbToggle'
@@ -48,7 +49,11 @@ export interface RgbControlsProps {
             >
         >,
     ) => void
-    onReset: () => void
+    /** Reset to the lighting's defaults. Omit when they aren't known (a
+     *  connected keyboard): the button is then unavailable, with
+     *  `resetUnavailableReason` as its tooltip. */
+    onReset?: () => void
+    resetUnavailableReason?: string
     /** Optional presentation toggles (demo mode). Omit for device mode. */
     toggles?: RgbControlsToggles
     note?: string
@@ -66,6 +71,7 @@ function ClassicRgbControls({
     onEffect,
     onChange,
     onReset,
+    resetUnavailableReason,
     toggles,
     note,
 }: RgbControlsProps): JSX.Element {
@@ -189,13 +195,12 @@ function ClassicRgbControls({
                 </div>
             )}
 
-            <button
-                type="button"
-                onClick={onReset}
+            <ResetDefaultsButton
+                onReset={onReset}
+                unavailableReason={resetUnavailableReason}
                 className="mr-auto text-xs text-muted-foreground hover:text-foreground"
-            >
-                Reset to defaults
-            </button>
+                inertClassName="hover:text-muted-foreground"
+            />
         </div>
     )
 }

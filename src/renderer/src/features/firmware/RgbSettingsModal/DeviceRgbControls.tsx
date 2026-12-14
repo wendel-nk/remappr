@@ -20,6 +20,8 @@ import useLightingCatalogStore from '@/stores/lightingCatalogStore'
 import useRgbEffectStore from '@/stores/rgbEffectStore'
 
 import { RgbControls, type RgbControlsModel } from './RgbControls'
+import { resetUnavailableReason } from './resetDefaults'
+import { useRgbLook } from './rgbLook'
 import { PreviewWriteQueue } from './previewWriteQueue'
 
 interface Props {
@@ -44,6 +46,7 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
     function DeviceRgbControls({ rgb }, ref): JSX.Element {
         const state = useRgbEffectStore((s) => s.effect)
         const setCached = useRgbEffectStore((s) => s.setEffect)
+        const look = useRgbLook()
         // Prefer the connected board's parsed VIA lighting menu (real effect names),
         // matched by subsystem kind; else the firmware-generic catalog from the facade.
         const boardCatalog = useLightingCatalogStore((s) => s.catalog)
@@ -121,16 +124,6 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
             previewQueue.schedule(next)
         }
 
-        const reload = async (): Promise<void> => {
-            await previewQueue.cancel()
-            const r = await saveWithToast(
-                () => rgb.getEffect!(),
-                null,
-                'Read RGB effect failed',
-            )
-            if (r) setCached(r)
-        }
-
         const name = state ? (cat.effects[state.mode] ?? '') : ''
         const usesColor = cat.hasColor && !COLORLESS_EFFECT.test(name)
 
@@ -177,7 +170,16 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
                         next.enabled = patch.enabled
                     apply(next)
                 }}
-                onReset={() => void reload()}
+                // No reset: QMK/VIA and ZMK don't report a keyboard's
+                // factory lighting, and re-reading the keyboard only returns
+                // what's already shown (previews are written live).
+                resetUnavailableReason={resetUnavailableReason(
+                    rgb.discard
+                        ? look === 'nk'
+                            ? 'Undo changes'
+                            : 'Discard'
+                        : undefined,
+                )}
             />
         )
     },

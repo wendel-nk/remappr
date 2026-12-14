@@ -5,6 +5,8 @@
 // persisted sim store; the keyboard stage reflects it live through the glow engine.
 // When a device IS connected the modal shows <DeviceRgbControls> instead, which
 // drives the keyboard and mirrors its settings to the same glow.
+import { toast } from 'sonner'
+
 import useLightingStore from '@/stores/lightingStore'
 import {
     LIGHTING_EFFECTS,
@@ -58,7 +60,10 @@ export function SimulationPanel(): JSX.Element {
                     ...(patch.hue !== undefined && { hue: patch.hue }),
                 })
             }
-            onReset={reset}
+            onReset={() => {
+                reset()
+                toast.success('Lighting reset to defaults')
+            }}
             toggles={{
                 underglow,
                 backlight,
