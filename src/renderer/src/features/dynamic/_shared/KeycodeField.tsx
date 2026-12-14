@@ -1,38 +1,112 @@
 // Pattern check: no GoF pattern (-) — rejected — presentational composition of an
 // existing Popover + KeycodePickerGrid + HidUsageLabel behind a value/onChange
-// field; the raw↔packed HID conversion is local glue mirroring dynamicBridge.
+// field; the raw↔packed conversion lives in ./keycodes.
 //
 // A compact, by-name keycode field for the §24 dynamic editors (tap-dance slots,
-// macro steps), replacing the raw hex/number inputs. Shows the current key's name
-// (HidUsageLabel) and opens the shared KeycodePickerGrid to choose a new one. The
-// grid reads the connected device's codec + catalog from the store, so no props
-// are threaded here.
-import { useState } from 'react'
+// combos, key overrides, alt repeat, macro steps), replacing the raw hex/number
+// inputs. Shows the current key and opens the shared KeycodePickerGrid to choose
+// a new one. The grid reads the connected device's codec + catalog from the
+// store, so no props are threaded here.
+//
+// In the NovelKeys look (KeyPickerLookContext 'nk') the key is drawn as an
+// NK65v2 cap and the picker is the key editor's: groups, search and caps.
+import { useMemo, useState } from 'react'
 
+import {
+    KeyPickerLookContext,
+    useKeyPickerLook,
+} from '@/features/actions/keyPickerLook'
 import { HidUsageLabel } from '@/features/keymap/keyboard/HidUsageLabel'
 import { KeycodePickerGrid } from '@/features/keymap/keycode-picker/KeycodePickerGrid'
+import { Nk65Cap, Nk65EmptyCap } from '@/features/keymap/keycode-picker/Nk65Cap'
+import { BUTTON_TEXT, FOCUS } from '@/features/sections/styles'
+import { cn } from '@/lib/cn'
+import useConnectionStore from '@/stores/connectionStore'
 import { Button } from '@/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover'
 
-const HID_PAGE_KEYBOARD = 0x07
+import { keycodeInfo, packedToRaw, rawToPacked } from './keycodes'
 
-// Dynamic entries store keycodes as raw HID usages (keyboard page implied), while
-// the picker + HidUsageLabel speak the codec's packed (page<<16)|usage. Convert at
-// the boundary — same rule as dynamicBridge's keyOfUsage / usageOfKey (&0xffff).
-const rawToPacked = (raw: number): number =>
-    raw > 0 && raw < 1 << 16 ? (HID_PAGE_KEYBOARD << 16) | raw : raw
-const packedToRaw = (packed?: number): number => (packed ?? 0) & 0xffff
+/** The NovelKeys cap size in the editors, px per key unit. */
+const NK_U = 46
 
 export function KeycodeField({
     value,
     onChange,
     disabled = false,
+    label,
 }: {
     value: number
     onChange: (raw: number) => void
     disabled?: boolean
+    /** What the field is for ("Tap", "Trigger"), for screen readers. */
+    label?: string
 }): JSX.Element {
+    const nk = useKeyPickerLook() === 'nk'
+    const codec = useConnectionStore((s) => s.service?.codec)
     const [open, setOpen] = useState(false)
+    const info = useMemo(() => keycodeInfo(value, codec), [value, codec])
+    const pickerValue = info?.value ?? rawToPacked(value)
+
+    if (nk) {
+        const pick = (raw: number): void => {
+            onChange(raw)
+            setOpen(false)
+        }
+        return (
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger asChild>
+                    <button
+                        type="button"
+                        disabled={disabled}
+                        aria-label={`${label ? `${label}: ` : ''}${
+                            info ? info.name : 'no key'
+                        }. Change`}
+                        className={cn(
+                            'inline-flex flex-none transition-transform enabled:hover:-translate-y-px disabled:opacity-50',
+                            FOCUS,
+                        )}
+                        style={{ borderRadius: NK_U * 0.08 }}
+                    >
+                        {info ? (
+                            <Nk65Cap
+                                entryId={info.entry?.id}
+                                value={info.value}
+                                label={info.label}
+                                icon={info.entry?.icon}
+                                u={NK_U}
+                            />
+                        ) : (
+                            <Nk65EmptyCap u={NK_U}>None</Nk65EmptyCap>
+                        )}
+                    </button>
+                </PopoverTrigger>
+                <PopoverContent
+                    align="start"
+                    className="flex w-[min(760px,calc(100vw-32px))] flex-col rounded-none p-0"
+                    style={
+                        { '--kc-picker-max-h': '320px' } as React.CSSProperties
+                    }
+                >
+                    <KeyPickerLookContext.Provider value="nk">
+                        <KeycodePickerGrid
+                            value={pickerValue}
+                            onValueChanged={(v) => pick(packedToRaw(v))}
+                        />
+                    </KeyPickerLookContext.Provider>
+                    <div className="flex justify-end border-t border-border px-3 py-1">
+                        <button
+                            type="button"
+                            onClick={(): void => pick(0)}
+                            className={BUTTON_TEXT}
+                        >
+                            No key
+                        </button>
+                    </div>
+                </PopoverContent>
+            </Popover>
+        )
+    }
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -55,7 +129,7 @@ export function KeycodeField({
             </PopoverTrigger>
             <PopoverContent className="w-auto p-2" align="start">
                 <KeycodePickerGrid
-                    value={rawToPacked(value)}
+                    value={pickerValue}
                     onValueChanged={(v) => onChange(packedToRaw(v))}
                 />
             </PopoverContent>

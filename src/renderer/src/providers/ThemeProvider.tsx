@@ -11,6 +11,7 @@ import {
 export type Theme = 'dark' | 'light' | 'system'
 
 export const THEME_NAMES = [
+    'novelkeys',
     'default',
     'claude',
     'supabase',
@@ -40,7 +41,7 @@ type ThemeProviderState = {
 const initialState: ThemeProviderState = {
     theme: 'system',
     setTheme: () => null,
-    themeName: 'default',
+    themeName: 'novelkeys',
     setThemeName: () => null,
 }
 
@@ -49,7 +50,7 @@ const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
 export function ThemeProvider({
     children,
     defaultTheme = 'system',
-    defaultThemeName = 'default',
+    defaultThemeName = 'novelkeys',
     storageKey = 'vite-ui-theme',
     nameStorageKey = 'vite-ui-theme-name',
     ...props

@@ -8,3 +8,4 @@ pnpm-lock.yaml
 LICENSE.md
 tsconfig.json
 tsconfig.*.json
+src/renderer/src/features/mouse/nkm1/*.js

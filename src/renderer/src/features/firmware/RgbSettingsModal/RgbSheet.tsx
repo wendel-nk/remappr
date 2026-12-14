@@ -18,6 +18,13 @@ import useRgbSheetStore from '@/stores/rgbSheetStore'
 import useRgbEffectStore from '@/stores/rgbEffectStore'
 import { Button } from '@/ui/button'
 import { Card, CardContent } from '@/ui/card'
+import { cn } from '@/lib/cn'
+import {
+    BUTTON_PRIMARY,
+    BUTTON_SECONDARY,
+    FOCUS,
+    PANEL,
+} from '@/features/sections/styles'
 
 import type { PaintApi } from '@/features/keymap/keyboard/stage/usePerKeyPaint'
 import {
@@ -31,12 +38,17 @@ import { PerKeyColorEditor } from './PerKeyColorEditor'
 import { AdvancedPanels } from './AdvancedRgbPanels'
 import { RgbSheetNav } from './RgbSheetNav'
 import { sectionsForRgb } from './rgbSheetSections'
+import { RgbLookContext } from './rgbLook'
 
 interface Props {
     paint: PaintApi
     selectedKeyPosition: number | undefined
     multiSelection: Set<number>
-    onClose: () => void
+    onClose?: () => void
+    /** `sheet` (default): the classic bottom sheet with a close button.
+     *  `panel`: the NovelKeys Lighting page's side panel — zone tabs on top,
+     *  Save and Undo along the bottom, no close. */
+    variant?: 'sheet' | 'panel'
 }
 
 export function RgbSheet({
@@ -44,6 +56,7 @@ export function RgbSheet({
     selectedKeyPosition,
     multiSelection,
     onClose,
+    variant = 'sheet',
 }: Props): JSX.Element {
     const rgb = useConnectionStore((s) => s.service?.rgb)
     const section = useRgbSheetStore((s) => s.section)
@@ -56,7 +69,14 @@ export function RgbSheet({
     } | null>(null)
     const [busy, setBusy] = useState(false)
 
-    const sections = useMemo(() => sectionsForRgb(rgb), [rgb])
+    // The Lighting page's panel leaves out Mix, which is still a placeholder.
+    const sections = useMemo(
+        () =>
+            sectionsForRgb(rgb).filter(
+                ({ id }) => variant !== 'panel' || id !== 'mix',
+            ),
+        [rgb, variant],
+    )
     const activeSection = sections.some((s) => s.id === section)
         ? section
         : (sections[0]?.id ?? 'backlight')
@@ -118,6 +138,108 @@ export function RgbSheet({
         }
     }
 
+    const body = (
+        <>
+            {activeSection === 'backlight' &&
+                (rgb ? (
+                    <DeviceRgbControls ref={controlsRef} rgb={rgb} />
+                ) : (
+                    <SimulationPanel />
+                ))}
+            {activeSection === 'perkey' && (
+                <PerKeyColorEditor
+                    paint={paint}
+                    selectedKeyPosition={selectedKeyPosition}
+                    multiSelection={multiSelection}
+                />
+            )}
+            {activeSection === 'mix' && (
+                <ComingSoon
+                    title="Mix RGB"
+                    note="Split the keyboard into two zones, each with its own looping effect timeline. Coming soon."
+                />
+            )}
+            {activeSection === 'underglow' &&
+                (rgb ? (
+                    <DeviceRgbControls ref={controlsRef} rgb={rgb} />
+                ) : (
+                    <ComingSoon
+                        title="Underglow"
+                        note="RGB underglow is not exposed by this firmware build."
+                    />
+                ))}
+            {activeSection === 'indicator' &&
+                (rgb ? (
+                    <IndicatorPanel rgb={rgb} />
+                ) : (
+                    <ComingSoon
+                        title="Indicator Light"
+                        note="Connect a keyboard to edit its OS-lock indicators."
+                    />
+                ))}
+            {activeSection === 'advanced' && <AdvancedPanels />}
+        </>
+    )
+
+    if (variant === 'panel') {
+        const quiet = busy || (tracksPending && !pending)
+        return (
+            <aside
+                aria-label="Lighting settings"
+                className={`flex flex-col ${PANEL}`}
+            >
+                <div
+                    role="group"
+                    aria-label="Lighting zone"
+                    className="flex flex-wrap border-b border-border"
+                >
+                    {sections.map(({ id, short }) => (
+                        <button
+                            key={id}
+                            type="button"
+                            aria-pressed={activeSection === id}
+                            onClick={(): void => setSection(id)}
+                            className={cn(
+                                'min-h-12 flex-[1_1_0] whitespace-nowrap px-2.5 text-[13px] font-bold uppercase transition-colors',
+                                activeSection === id
+                                    ? 'text-foreground shadow-[inset_0_-3px_0_var(--nk-flag)]'
+                                    : 'text-muted-foreground hover:text-foreground',
+                                FOCUS,
+                            )}
+                        >
+                            {short}
+                        </button>
+                    ))}
+                </div>
+                <RgbLookContext.Provider value="nk">
+                    <div className="flex flex-col gap-5 p-5">{body}</div>
+                </RgbLookContext.Provider>
+                {rgb && (
+                    <div className="mt-auto flex flex-wrap gap-2.5 border-t border-border px-5 py-4">
+                        <button
+                            type="button"
+                            disabled={quiet}
+                            onClick={(): void => void save()}
+                            className={`${BUTTON_PRIMARY} flex-[1_1_180px]`}
+                        >
+                            Save to keyboard
+                        </button>
+                        {rgb.discard && (
+                            <button
+                                type="button"
+                                disabled={quiet}
+                                onClick={(): void => void discard()}
+                                className={BUTTON_SECONDARY}
+                            >
+                                Undo changes
+                            </button>
+                        )}
+                    </div>
+                )}
+            </aside>
+        )
+    }
+
     return (
         <div className="p-2 w-full">
             <Card className="relative">
@@ -157,14 +279,16 @@ export function RgbSheet({
                                     Discard
                                 </Button>
                             )}
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0"
-                                onClick={onClose}
-                            >
-                                <X className="h-4 w-4" />
-                            </Button>
+                            {onClose && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0"
+                                    onClick={onClose}
+                                >
+                                    <X className="h-4 w-4" />
+                                </Button>
+                            )}
                         </div>
                     </div>
 
@@ -172,50 +296,7 @@ export function RgbSheet({
                         radix Root has no definite height for its h-full viewport,
                         so tall content was clipped with no scrollbar. */}
                     <div className="max-h-[40vh] overflow-y-auto pr-2">
-                        {activeSection === 'backlight' &&
-                            (rgb ? (
-                                <DeviceRgbControls
-                                    ref={controlsRef}
-                                    rgb={rgb}
-                                />
-                            ) : (
-                                <SimulationPanel />
-                            ))}
-                        {activeSection === 'perkey' && (
-                            <PerKeyColorEditor
-                                paint={paint}
-                                selectedKeyPosition={selectedKeyPosition}
-                                multiSelection={multiSelection}
-                            />
-                        )}
-                        {activeSection === 'mix' && (
-                            <ComingSoon
-                                title="Mix RGB"
-                                note="Split the keyboard into two zones, each with its own looping effect timeline. Coming soon."
-                            />
-                        )}
-                        {activeSection === 'underglow' &&
-                            (rgb ? (
-                                <DeviceRgbControls
-                                    ref={controlsRef}
-                                    rgb={rgb}
-                                />
-                            ) : (
-                                <ComingSoon
-                                    title="Underglow"
-                                    note="RGB underglow is not exposed by this firmware build."
-                                />
-                            ))}
-                        {activeSection === 'indicator' &&
-                            (rgb ? (
-                                <IndicatorPanel rgb={rgb} />
-                            ) : (
-                                <ComingSoon
-                                    title="Indicator Light"
-                                    note="Connect a keyboard to edit its OS-lock indicators."
-                                />
-                            ))}
-                        {activeSection === 'advanced' && <AdvancedPanels />}
+                        {body}
                     </div>
                 </CardContent>
             </Card>

@@ -7,7 +7,8 @@ import { Button } from '@/ui/button'
 
 import { saveWithToast } from '@/lib/saveWithToast'
 
-import { EntryCard, HexChip, Pair } from '../_shared/EntryCard'
+import { EntryCard, Pair } from '../_shared/EntryCard'
+import { KeycodeField } from '../_shared/KeycodeField'
 import { IndexInput } from '../_shared/IndexInput'
 import { useDynamicEntry } from '../_shared/useDynamicEntry'
 
@@ -71,7 +72,8 @@ export function ComboTab({ service, count, opened }: Props): JSX.Element {
                                                 +
                                             </span>
                                         )}
-                                        <HexChip
+                                        <KeycodeField
+                                            label={`Trigger key ${i + 1}`}
                                             value={k}
                                             onChange={(v) =>
                                                 setKey(i as 0 | 1 | 2 | 3, v)
@@ -83,7 +85,8 @@ export function ComboTab({ service, count, opened }: Props): JSX.Element {
                         </Pair>
                         <ArrowRight className="mb-2 size-3.5 text-muted-foreground" />
                         <Pair label="Output">
-                            <HexChip
+                            <KeycodeField
+                                label="Output"
                                 value={entry.output}
                                 onChange={(v) =>
                                     setEntry({ ...entry, output: v })

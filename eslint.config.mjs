@@ -22,6 +22,9 @@ export default defineConfig(
             'src/firmware',
             'src/renderer/src/ui',
             'src/renderer/src/features/builder',
+            // The NK-M1 mouse code, copied unchanged so the byte checks
+            // against the manufacturer's driver still hold (see its README).
+            'src/renderer/src/features/mouse/nkm1/*.js',
             // Build caches / local tooling artifacts.
             '**/.vitepress/cache',
             '.claude',

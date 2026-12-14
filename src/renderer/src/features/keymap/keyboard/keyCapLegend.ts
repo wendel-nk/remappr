@@ -48,4 +48,18 @@ export interface KeyCapLegend {
      * Defaults to {@link category} when omitted.
      */
     accentCategory?: KeyCategory
+    /** Plain HID usage of the key (its tap for a tap-hold; modifier bits
+     *  dropped), for cap styles that print a real keycap set's legends. */
+    hidUsage?: number
+    /** The position's cap is the keycap set's second colour: the NK65v2's
+     *  berry Esc and Enter, the Classic TKL's greige keys. Found from the
+     *  base layer, so it follows the position, not the binding, and the
+     *  colour stays put on every layer. */
+    accentCap?: boolean
+    /** A transparent key on an upper layer: what it passes through to on the
+     *  base layer, so a cap style can show that legend dimmed. */
+    passThrough?: { hidUsage?: number; tapText?: string }
+    /** Icon legend parts for cap styles that set their own legend text (the
+     *  stock styles take the editor's icon legends through children). */
+    legendParts?: LegendPart[]
 }

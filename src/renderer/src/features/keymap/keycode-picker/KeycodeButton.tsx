@@ -58,7 +58,7 @@ export default function KeycodeButton({
         minWidth: 44,
         height: 42,
         padding: '0 10px',
-        borderRadius: 8,
+        borderRadius: 'var(--cap-radius, 8px)',
         cursor: 'pointer',
         display: 'inline-flex',
         alignItems: 'center',

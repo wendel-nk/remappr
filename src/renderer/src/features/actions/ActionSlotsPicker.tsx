@@ -3,6 +3,7 @@ import type { ActionSlot } from '@firmware/types'
 import type { KeycodeCodec } from '@firmware/codec'
 import type { KeyCatalog } from '@firmware/catalog/types'
 import { SlotValuePicker } from './SlotValuePicker'
+import { useKeyPickerLook } from './keyPickerLook'
 
 // pattern-check: skip optional onActionChosen/codec/typeIcon pass-through props — mechanical prop forwarding to SlotValuePicker
 export interface ActionSlotsPickerProps {
@@ -32,6 +33,8 @@ export const ActionSlotsPicker = ({
     catalog,
     typeIcon,
 }: ActionSlotsPickerProps): JSX.Element | null => {
+    // Called before the early return so the hook order never changes.
+    const nk = useKeyPickerLook() === 'nk'
     if (slots.length === 0) return null
 
     const isHoldTap = slots.length > 1
@@ -41,7 +44,11 @@ export const ActionSlotsPicker = ({
 
     if (!isHoldTap) {
         return (
-            <div className="flex flex-row flex-wrap items-center gap-2 mt-3">
+            <div
+                className={`flex flex-row flex-wrap items-center gap-2 ${
+                    !nk ? 'mt-3' : activeSlot.kind === 'hid' ? '' : 'px-5 py-4'
+                }`}
+            >
                 <SlotValuePicker
                     slot={activeSlot}
                     value={activeValue}
@@ -58,13 +65,19 @@ export const ActionSlotsPicker = ({
     }
 
     return (
-        <div className="flex flex-col gap-2 mt-3">
+        <div className={`flex flex-col gap-2 ${nk ? '' : 'mt-3'}`}>
             {holdInvalidHint && safeIndex === 1 && (
-                <p className="text-xs text-amber-500 italic">
+                <p
+                    className={`text-xs text-amber-500 italic ${nk ? 'px-5 pt-3' : ''}`}
+                >
                     {holdInvalidHint}
                 </p>
             )}
-            <div className="flex flex-row flex-wrap items-center gap-2">
+            <div
+                className={`flex flex-row flex-wrap items-center gap-2 ${
+                    nk && activeSlot.kind !== 'hid' ? 'px-5 py-4' : ''
+                }`}
+            >
                 <SlotValuePicker
                     key={safeIndex}
                     slot={activeSlot}

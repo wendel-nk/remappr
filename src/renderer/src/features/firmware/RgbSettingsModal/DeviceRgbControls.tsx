@@ -152,23 +152,30 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
                 onEffect={(i) => apply({ mode: i })}
                 onChange={(patch) => {
                     if (!state) return
+                    // Gather the patch into one write: separate apply() calls
+                    // each start from the same `state`, so a hue+saturation
+                    // change (a colour square) would keep only the last part.
+                    const next: Partial<RgbEffectState> = {}
                     if (patch.brightness !== undefined)
-                        apply({ brightness: fromPct(patch.brightness) })
+                        next.brightness = fromPct(patch.brightness)
                     if (patch.speed !== undefined)
-                        apply({ speed: fromPct(patch.speed) })
-                    if (patch.saturation !== undefined)
-                        apply({
-                            color: {
-                                ...state.color,
+                        next.speed = fromPct(patch.speed)
+                    if (
+                        patch.saturation !== undefined ||
+                        patch.hue !== undefined
+                    )
+                        next.color = {
+                            ...state.color,
+                            ...(patch.saturation !== undefined && {
                                 s: fromPct(patch.saturation),
-                            },
-                        })
-                    if (patch.hue !== undefined)
-                        apply({
-                            color: { ...state.color, h: degToHue(patch.hue) },
-                        })
+                            }),
+                            ...(patch.hue !== undefined && {
+                                h: degToHue(patch.hue),
+                            }),
+                        }
                     if (patch.enabled !== undefined)
-                        apply({ enabled: patch.enabled })
+                        next.enabled = patch.enabled
+                    apply(next)
                 }}
                 onReset={() => void reload()}
             />

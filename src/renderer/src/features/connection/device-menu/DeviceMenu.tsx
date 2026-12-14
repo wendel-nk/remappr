@@ -1,8 +1,8 @@
 // pattern-check: skip — device chip card + dropdown restyled to the redesign spec
 import { useCallback, useState } from 'react'
 import { RestoreStockModal } from './RestoreStockModal'
+import { useResetSettings } from './useResetSettings'
 import useConnectionStore from '@/stores/connectionStore'
-import undoRedoStore from '@/stores/undoRedoStore'
 import { useShallow } from 'zustand/react/shallow'
 import {
     ArrowLeft,
@@ -36,7 +36,6 @@ export const DeviceMenu = (): JSX.Element => {
         service,
         parentService,
         activeNodeId,
-        setService,
         communication,
         deviceName,
         disconnect,
@@ -48,7 +47,6 @@ export const DeviceMenu = (): JSX.Element => {
             service: s.service,
             parentService: s.parentService,
             activeNodeId: s.activeNodeId,
-            setService: s.setService,
             communication: s.communication,
             deviceName: s.deviceName,
             disconnect: s.disconnect,
@@ -57,7 +55,6 @@ export const DeviceMenu = (): JSX.Element => {
             lastConnectedDevice: s.lastConnectedDevice,
         })),
     )
-    const reset = undoRedoStore((s) => s.reset)
     const [settingsOpen, setSettingsOpen] = useState(false)
     const [nodes, setNodes] = useState<NodeView[]>([])
     const [nodesLoading, setNodesLoading] = useState(false)
@@ -119,26 +116,7 @@ export const DeviceMenu = (): JSX.Element => {
         [openNode],
     )
 
-    const resetSettings = useCallback(async (): Promise<void> => {
-        if (!service) return
-        try {
-            await service.resetSettings()
-        } catch (e) {
-            console.error('Failed to settings reset', e)
-            toast.error('Failed to settings reset')
-            return
-        }
-
-        reset()
-
-        const currentService = service
-        const currentCommunication = communication
-        setService(null)
-
-        setTimeout(() => {
-            setService(currentService, currentCommunication ?? undefined)
-        }, 0)
-    }, [service, communication, reset, setService])
+    const resetSettings = useResetSettings()
 
     // Connected-state tracks the live RPC service, NOT the device name. Some
     // firmwares (e.g. a ZMK build with a blank CONFIG_ZMK_KEYBOARD_NAME) report

@@ -12,6 +12,7 @@ import { Button } from '@/ui/button'
 import { saveWithToast } from '@/lib/saveWithToast'
 
 import { EntryCard, HexChip, Pair } from '../_shared/EntryCard'
+import { KeycodeField } from '../_shared/KeycodeField'
 import { IndexInput } from '../_shared/IndexInput'
 import { type OptionDef, OptionGrid } from '../_shared/OptionGrid'
 import { useDynamicEntry } from '../_shared/useDynamicEntry'
@@ -75,7 +76,8 @@ export function AltRepeatKeyTab({ service, opened }: Props): JSX.Element {
                 <>
                     <EntryCard index={idx} accentHue={80}>
                         <Pair label="After key">
-                            <HexChip
+                            <KeycodeField
+                                label="After key"
                                 value={entry.keycode}
                                 onChange={(v) =>
                                     setEntry({ ...entry, keycode: v })
@@ -84,7 +86,8 @@ export function AltRepeatKeyTab({ service, opened }: Props): JSX.Element {
                         </Pair>
                         <ArrowRight className="mb-2 size-3.5 text-muted-foreground" />
                         <Pair label="Repeat emits">
-                            <HexChip
+                            <KeycodeField
+                                label="Repeat emits"
                                 value={entry.altKeycode}
                                 onChange={(v) =>
                                     setEntry({ ...entry, altKeycode: v })

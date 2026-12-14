@@ -46,7 +46,7 @@ export function TransportSection({
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>Available Devices</CardTitle>
+                        <CardTitle>Keyboard</CardTitle>
                         <CardDescription>
                             {hasSimpleConnectOnly
                                 ? 'Select a connection type to connect your device'

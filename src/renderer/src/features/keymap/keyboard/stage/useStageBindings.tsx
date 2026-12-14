@@ -1,7 +1,7 @@
 // pattern-check: skip — position/label resolution + heatmap inject extracted from KeyboardView
 import { useMemo } from 'react'
 import type { Keymap } from '@firmware/types'
-import { resolveBindingLabels } from '@firmware'
+import { resolveBindingLabels, type ResolvedBindingPosition } from '@firmware'
 import {
     hidUsageLongLabel,
     usageGlyph,
@@ -10,7 +10,10 @@ import {
 import {
     categoryForBinding,
     faceCategoryForBinding,
+    isTransparentBinding,
 } from '@/lib/keymap/keyCategory'
+import { capAccentFor } from '../nkBoard'
+import { useNkBoard } from '../useNkBoard'
 import { HidUsageLabel } from '../HidUsageLabel'
 import type { KeyPosition } from '../PhysicalLayoutCanvas'
 import type { KeypressDetectionConfig } from '@/lib/keypress/keypressDetector'
@@ -26,6 +29,27 @@ const partsText = (parts: { text: string }[]): string =>
         .map((p) => p.text)
         .filter(Boolean)
         .join(' ')
+
+/** Tap glyph text (e.g. "Q", "Vol+") for legend sizing — mirrors what
+ *  HidUsageLabel renders, so KeyButton sizes the legend off the glyph length
+ *  (design rule), not the action-type tag in `header`. For non-HID params
+ *  (layer / enum / number) fall back to the firmware-resolved short text
+ *  (e.g. "FN1", "BT 0", "Hue+"). */
+const tapTextOf = (p: ResolvedBindingPosition): string =>
+    p.outOfRange
+        ? ''
+        : p.bindingParam1 != null
+          ? usageGlyph(p.bindingParam1)
+          : (p.paramText ?? (p.paramParts ? partsText(p.paramParts) : ''))
+
+/** The key's plain HID usage: its tap for a tap-hold, modifier bits dropped. */
+export const plainUsage = (
+    p: ResolvedBindingPosition | undefined,
+): number | undefined => {
+    if (!p || p.outOfRange) return undefined
+    const u = p.holdTap ? p.holdTap.tapParam : p.bindingParam1
+    return u == null ? undefined : u & 0xffffff
+}
 
 interface Inputs {
     layouts: KeypressDetectionConfig['layouts'] | undefined
@@ -46,28 +70,48 @@ export function useStageBindings({
     heatmapEnabled,
     heatmapCounts,
 }: Inputs): KeyPosition[] {
+    // Which caps are the set's second colour depends on the board (the
+    // NK65v2's berry Esc and Enter, the Classic TKL's greige keys).
+    const accentOf = capAccentFor(useNkBoard())
     const basePositions: KeyPosition[] = useMemo(() => {
         if (!layouts || !keymap) return []
         const layout = layouts[selectedPhysicalLayoutIndex]
         if (!layout) return []
-        const keyPositions: KeyPosition[] = resolveBindingLabels(
-            layout,
-            keymap,
-            displayLayerIndex,
-        ).map((p) => ({
+        const resolved = resolveBindingLabels(layout, keymap, displayLayerIndex)
+        // The base layer, for which caps a keycap set colours (it follows the
+        // position, as the real caps do) and for what a transparent key falls
+        // through to.
+        const base =
+            displayLayerIndex === 0
+                ? resolved
+                : resolveBindingLabels(layout, keymap, 0)
+        const keyPositions: KeyPosition[] = resolved.map((p, idx) => ({
             id: p.id,
             header: p.header,
+            hidUsage: plainUsage(p),
+            accentCap: accentOf(plainUsage(base[idx])),
+            passThrough:
+                displayLayerIndex > 0 &&
+                !p.outOfRange &&
+                isTransparentBinding(p.actionLabel) &&
+                base[idx]
+                    ? {
+                          hidUsage: plainUsage(base[idx]),
+                          tapText: tapTextOf(base[idx]),
+                      }
+                    : undefined,
+            // Icon legends (behaviour icon [+ command]) for cap styles that set
+            // their own legend text; the stock styles get them via children.
+            legendParts:
+                !p.outOfRange && hasResolvableIcon(p.paramParts)
+                    ? p.paramParts
+                    : undefined,
             // Tap glyph text (e.g. "Q", "Vol+") for legend sizing — mirrors what
             // HidUsageLabel renders, so KeyButton sizes the legend off the glyph
             // length (design rule), not the action-type tag in `header`. For
             // non-HID params (layer / enum / number) fall back to the firmware-
             // resolved short text (e.g. "FN1", "BT 0", "Hue+").
-            tapText: p.outOfRange
-                ? ''
-                : p.bindingParam1 != null
-                  ? usageGlyph(p.bindingParam1)
-                  : (p.paramText ??
-                    (p.paramParts ? partsText(p.paramParts) : '')),
+            tapText: tapTextOf(p),
             // Full value for the tooltip when the cap glyph is abbreviated: HID
             // keys use the long usage label; enum/number params carry the full
             // friendly value name (e.g. "Select Profile 1") — the cap shows the
@@ -164,7 +208,13 @@ export function useStageBindings({
             })
         })
         return [...keyPositions, ...encoderPositions]
-    }, [layouts, keymap, selectedPhysicalLayoutIndex, displayLayerIndex])
+    }, [
+        layouts,
+        keymap,
+        selectedPhysicalLayoutIndex,
+        displayLayerIndex,
+        accentOf,
+    ])
 
     // Inject heatmap tint + raw counts without rebuilding the (expensive) label nodes.
     return useMemo(() => {

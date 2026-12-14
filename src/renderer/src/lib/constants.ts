@@ -12,3 +12,5 @@ export const KOFI_URL = 'https://ko-fi.com/wolffyx'
 export const OPENCOLLECTIVE_URL = 'https://opencollective.com/remappr'
 export const APP_VERSION =
     typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0'
+// Where the editor's Help goes: NovelKeys' FAQ and contact page.
+export const NK_SUPPORT_URL = 'https://novelkeys.com/pages/support'

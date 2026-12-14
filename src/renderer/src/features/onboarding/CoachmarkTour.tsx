@@ -17,7 +17,7 @@ const STEPS: Step[] = [
     {
         selector: '[data-coach="board"]',
         title: 'Your keyboard',
-        body: 'Pan with a drag, zoom with the wheel, and click a key to edit it. Toggle the heatmap and live view from the top-left.',
+        body: 'Click a key to change what it does. The heatmap and live key presses are top right.',
     },
     {
         selector: '[data-coach="layers"]',
@@ -26,8 +26,8 @@ const STEPS: Step[] = [
     },
     {
         selector: '[data-coach="tools"]',
-        title: 'Tools',
-        body: 'Settings, typing-load stats, undo/redo, save, and per-feature modals (RGB, macros, wireless…) live up here.',
+        title: 'Sections',
+        body: 'Lighting, macros, advanced keys, a key tester and your keyboard’s own settings each have a page up here. Undo, Help and Settings sit on the right.',
     },
     {
         selector: null,

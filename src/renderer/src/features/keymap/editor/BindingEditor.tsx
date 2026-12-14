@@ -22,6 +22,10 @@ import { Modal } from '@/ui/modal'
 import { TapDanceTab } from '@/features/dynamic/tabs/TapDanceTab'
 import type { KeyPosition } from '@/features/keymap/keyboard/PhysicalLayoutCanvas'
 import { SelectedKeyCard } from './BindingEditorSelectedKeyCard'
+import { SelectedKeySummary } from './SelectedKeySummary'
+import { KeyPickerLookContext } from '@/features/actions/keyPickerLook'
+import { BUTTON_SECONDARY, PANEL } from '@/features/sections/styles'
+import { cn } from '@/lib/cn'
 import { toast } from 'sonner'
 
 const TAP_DANCE_KINDS: ReadonlySet<string> = new Set(['vial:tap-dance'])
@@ -44,8 +48,11 @@ interface BindingEditorProps {
     setSelectedKeyPosition: (position: number | undefined) => void
     selectedEncoder?: EncoderSelection | undefined
     setSelectedEncoder?: (sel: EncoderSelection | undefined) => void
-    // 'sheet' = bottom card (workbench); 'panel' = persistent right column (inspector).
-    variant?: 'sheet' | 'panel'
+    // 'sheet' = bottom card (workbench); 'panel' = persistent right column (inspector);
+    // 'editor' = the NovelKeys key editor, always shown under the board.
+    variant?: 'sheet' | 'panel' | 'editor'
+    // The 'editor' variant's hint beside the Action menu (how changes save).
+    hint?: string
     // Sheet visibility is decoupled from selection: closing the sheet keeps the
     // key selected (the stage shows a floating info card with an Edit button).
     // Ignored by the 'panel' variant, which always reflects the selection.
@@ -67,6 +74,7 @@ export function BindingEditor({
     pickerOpen,
     setPickerOpen,
     selectedKeyInfo,
+    hint,
 }: BindingEditorProps): JSX.Element {
     const doIt = undoRedoStore((s) => s.doIt)
     const { service } = useConnectionStore()
@@ -275,6 +283,17 @@ export function BindingEditor({
     const canEditTapDance =
         tapDanceIdx !== null && !!service && tapDanceCount > 0
 
+    // Clear key: the binding the board's Delete shortcut sets — transparent,
+    // so the key does what the layer below does (nothing, on the base layer).
+    const transparentType = useMemo(
+        () => actionTypes.find((t) => /transparent/i.test(t.displayName ?? '')),
+        [actionTypes],
+    )
+    const clearKey = (): void => {
+        if (transparentType)
+            doUpdateAction({ kind: transparentType.id, params: [] })
+    }
+
     const editorBody = (
         <>
             {selectedEncoder && (
@@ -314,9 +333,88 @@ export function BindingEditor({
         </>
     )
 
+    const editorHeaderRow =
+        'flex flex-wrap items-center gap-x-7 gap-y-4 px-5 py-4'
+    const editorHint = (text: string): JSX.Element => (
+        <p className="m-0 min-w-0 flex-[1_1_240px] text-[13px] leading-5 text-muted-foreground">
+            {text}
+        </p>
+    )
+    const summary = (
+        <SelectedKeySummary
+            info={selectedEncoder ? undefined : selectedKeyInfo}
+            encoder={selectedEncoder}
+            layerName={panelLayerName}
+        />
+    )
+    // The NovelKeys key editor: always on the page, empty until a key is
+    // picked on the board.
+    const editorSection = (
+        <section
+            aria-label="Key editor"
+            className={cn(PANEL, 'flex min-w-0 flex-col')}
+            style={{ '--kc-picker-max-h': 'none' } as CSSProperties}
+        >
+            <KeyPickerLookContext.Provider value="nk">
+                {!hasSelection ? (
+                    <div className={editorHeaderRow}>
+                        {summary}
+                        {editorHint(
+                            'Click a key on the board to change what it does.',
+                        )}
+                    </div>
+                ) : readOnly ? (
+                    <div className={editorHeaderRow}>
+                        {summary}
+                        {editorHint(
+                            'This keyboard is read-only — it’s a node behind a dongle. Editing isn’t available yet.',
+                        )}
+                    </div>
+                ) : selectedAction ? (
+                    <KeyActionPicker
+                        action={selectedAction}
+                        actionTypes={actionTypes}
+                        layers={layerList}
+                        onChange={doUpdateAction}
+                        lead={summary}
+                        trail={
+                            <>
+                                {editorHint(
+                                    `Pick a key below, or choose another action.${hint ? ` ${hint}` : ''}`,
+                                )}
+                                {canEditTapDance && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setTapDanceEditOpen(true)
+                                        }
+                                        className={BUTTON_SECONDARY}
+                                    >
+                                        Edit tap dance
+                                    </button>
+                                )}
+                                {transparentType && (
+                                    <button
+                                        type="button"
+                                        onClick={clearKey}
+                                        className={BUTTON_SECONDARY}
+                                    >
+                                        Clear key
+                                    </button>
+                                )}
+                            </>
+                        }
+                    />
+                ) : null}
+            </KeyPickerLookContext.Provider>
+        </section>
+    )
+
     return (
         <>
-            {variant === 'panel' ? (
+            {variant === 'editor' ? (
+                editorSection
+            ) : variant === 'panel' ? (
                 <aside
                     className="flex w-80 min-h-0 shrink-0 flex-col self-stretch overflow-y-auto overflow-x-hidden border-l bg-card"
                     style={

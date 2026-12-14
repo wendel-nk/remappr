@@ -37,6 +37,8 @@ import {
     SelectedKeyCard,
 } from './stage/StageOverlays'
 
+const noop = (): void => {}
+
 interface KeyboardViewProps {
     keymap: Keymap | undefined
     selectedKeyPosition: number | undefined
@@ -60,6 +62,23 @@ interface KeyboardViewProps {
     // RGB sheet per-key mode: clicks select keys for colour editing in the sheet,
     // so a single click must NOT also open the keymap binding picker.
     suppressPicker?: boolean
+    // The layer-name and LIVE badges over the board's top-left. The NovelKeys
+    // shell shows both above the board instead, so it turns them off.
+    stageBadges?: boolean
+    // False where the board only selects or shows keys (the NovelKeys
+    // Lighting and Test pages): no binding edits from Delete/Backspace, ⌘K,
+    // the right-click menu or the multi-select bar.
+    editBindings?: boolean
+    // Forwarded to the canvas: 'modifier' keeps the mouse wheel for scrolling
+    // the page (the NovelKeys shell's pages scroll) and zooms on Ctrl/⌘+wheel.
+    wheelZoom?: 'always' | 'modifier'
+    // Forwarded to the canvas: light the NK65v2 plate between the keys
+    // (the Lighting page's preview, and Keymap while the lighting is on).
+    lightPlate?: boolean
+    // Forwarded to the canvas: show its zoom buttons (default true).
+    zoomHud?: boolean
+    // Forwarded to the canvas: the board sits still (no dragging or zoom).
+    fixedView?: boolean
 }
 
 export default function KeyboardView({
@@ -76,6 +95,12 @@ export default function KeyboardView({
     onSelectedKeyInfoChange,
     paint,
     suppressPicker,
+    stageBadges = true,
+    editBindings = true,
+    wheelZoom,
+    lightPlate,
+    zoomHud,
+    fixedView,
 }: KeyboardViewProps): JSX.Element {
     const { layouts, selectedPhysicalLayoutIndex } = useLayout()
     // Per-field selectors (not whole-store reads) so this view — which owns the canvas
@@ -282,11 +307,11 @@ export default function KeyboardView({
         selectedKeyPosition,
         multiSelection,
         positions,
-        handleClearBindings,
+        handleClearBindings: editBindings ? handleClearBindings : noop,
         clearSelection,
         setSelectedKeyPosition,
-        setAssignOpen,
-        setPaletteOpen,
+        setAssignOpen: editBindings ? setAssignOpen : noop,
+        setPaletteOpen: editBindings ? setPaletteOpen : noop,
         anchorRef,
     })
 
@@ -330,6 +355,10 @@ export default function KeyboardView({
                 hoverZoom={true}
                 zoom="auto"
                 pannable
+                wheelZoom={wheelZoom}
+                lightPlate={lightPlate}
+                zoomHud={zoomHud}
+                fixedView={fixedView}
                 tooltips
                 lighting={lighting}
                 perKeyColors={paint.perKeyColors}
@@ -338,18 +367,22 @@ export default function KeyboardView({
                 onPositionClicked={handlePositionClicked}
                 selectedEncoder={selectedEncoder}
                 onEncoderClicked={handleEncoderClicked}
-                onPositionContextMenu={handlePositionContextMenu}
+                onPositionContextMenu={
+                    editBindings ? handlePositionContextMenu : undefined
+                }
                 pressedKeys={
                     liveView || keyTestActive ? pressedKeys : EMPTY_KEYS
                 }
                 seenKeys={keyTestActive ? keyTestSeen : EMPTY_KEYS}
             />
 
-            <LayerPill
-                displayLayerIndex={displayLayerIndex}
-                layerName={layerName}
-                liveView={liveView}
-            />
+            {stageBadges && (
+                <LayerPill
+                    displayLayerIndex={displayLayerIndex}
+                    layerName={layerName}
+                    liveView={liveView}
+                />
+            )}
             {isPeeking && (
                 <PeekBanner
                     displayLayerIndex={displayLayerIndex}
@@ -375,7 +408,7 @@ export default function KeyboardView({
                     onEdit={() => setPickerOpen?.(true)}
                 />
             )}
-            {multiSelection.size > 0 && (
+            {editBindings && multiSelection.size > 0 && (
                 <MultiSelectBar
                     count={multiSelection.size}
                     onAssign={() => setAssignOpen(true)}

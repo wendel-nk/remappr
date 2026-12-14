@@ -21,6 +21,13 @@ export function MacroActionFields({
         case 'up':
             return (
                 <KeycodeField
+                    label={
+                        action.kind === 'tap'
+                            ? 'Tap'
+                            : action.kind === 'down'
+                              ? 'Press'
+                              : 'Release'
+                    }
                     value={action.keycode}
                     onChange={(v) => onChange({ ...action, keycode: v })}
                     disabled={readOnly}

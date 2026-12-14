@@ -237,9 +237,126 @@ export interface KeyLightResult {
     reactive: boolean
 }
 
-/** Compute the inline style for one key's glow. fx/fy ∈ 0..1 are the key centre's
- *  normalized position on the board (drives the spatial hue). lit = hovered/pressed
- *  (used by the 'reactive' effect). */
+/** An LED's colour as CSS: hue in degrees, saturation 0..1, at full value
+ *  (white when unsaturated). Brightness is applied separately, so this is
+ *  the colour the keyboard shows for that hue and saturation (hue 45° is the
+ *  NovelKeys yellow, not orange). */
+export function ledColor(hue: number, sat: number): string {
+    const h = ((hue % 360) + 360) % 360
+    const s = Math.max(0, Math.min(1, sat))
+    // HSV → RGB with V = 1
+    const f = (n: number): number => {
+        const k = (n + h / 60) % 6
+        return Math.round((1 - s * Math.max(0, Math.min(k, 4 - k, 1))) * 255)
+    }
+    return `rgb(${f(5)} ${f(3)} ${f(1)})`
+}
+
+/** The effect's colour at a board point (fx, fy normalized 0..1): its base
+ *  hue, moved along the board for the spatial effects. */
+function effectColor(cfg: UnifiedLighting, fx: number, fy: number): string {
+    const e = cfg.effect
+    const sat = cfg.sat ?? 0.9
+    // base hue — position dependent for spatial effects
+    let hue = cfg.hue ?? 286
+    const ang = (Math.atan2(fy - 0.5, fx - 0.5) * 180) / Math.PI // -180..180
+    if (e === 'swirl') hue = cfg.hue + ang
+    else if (e === 'gradient') hue = cfg.hue + fx * 130
+    else if (e === 'rainbow') hue = cfg.hue + fx * 300
+    else if (e === 'wave') hue = cfg.hue + fx * 220
+    else if (cfg.rainbow) hue = cfg.hue + fx * 300 // rainbow colour on a static effect
+    return ledColor(hue, sat)
+}
+
+/** What lights one key: its colour, its strength (0..1: brightness, weighted
+ *  down when the underglow is off) and the effect's motion (an animation, or
+ *  the reactive effect's resting opacity). Shared by the key's own glow and
+ *  the NK65 plate lit around it, so the two always agree. */
+export interface KeyLightParts {
+    color: string
+    strength: number
+    motion: Pick<
+        CSSProperties,
+        'animation' | 'animationDelay' | 'opacity' | 'transition'
+    >
+    /** true for the 'reactive' effect — the light brightens on hover/press. */
+    reactive: boolean
+}
+
+/** One key's light. fx/fy ∈ 0..1 are the key centre's normalized position on
+ *  the board (drives the spatial hue). lit = hovered/pressed (used by the
+ *  'reactive' effect). Null when the key is dark. */
+export function keyLightParts(
+    cfg: UnifiedLighting | undefined,
+    fx: number,
+    fy: number,
+    idx: number,
+    lit: boolean,
+    perKeyColor?: HsvColor,
+): KeyLightParts | null {
+    if (!cfg || !cfg.enabled || cfg.effect === 'off') return null
+
+    // backlight (face tint) vs underglow (outer bloom) weighting
+    const glowK = cfg.underglow !== false ? 1 : 0.6
+
+    // Per-key colour override (paint mode / device-reported colours): a steady glow
+    // of this key's own colour, ignoring the effect's spatial hue + animation. HSV
+    // bytes are 0–255. v == 0 means the LED is off → no glow.
+    if (perKeyColor) {
+        const pkBright = perKeyColor.v / 255
+        if (pkBright <= 0.01) return null
+        return {
+            color: ledColor((perKeyColor.h / 255) * 360, perKeyColor.s / 255),
+            strength: pkBright * glowK,
+            motion: {},
+            reactive: false,
+        }
+    }
+
+    const e = cfg.effect
+    const bright = cfg.brightness ?? 0.8
+    const speed = cfg.speed ?? 0.5
+    if (bright <= 0.01) return null
+
+    const ang = (Math.atan2(fy - 0.5, fx - 0.5) * 180) / Math.PI // -180..180
+
+    // durations from speed (faster speed → shorter cycle)
+    const cycleDur = lerp(15, 2.6, speed)
+    const breatheDur = lerp(6.5, 1.5, speed)
+    const waveDur = lerp(5.5, 1.6, speed)
+    const twinkleDur = lerp(4.2, 1.3, speed)
+
+    const motion: KeyLightParts['motion'] = {}
+    if (e === 'breathe') {
+        motion.animation = `klBreathe ${breatheDur.toFixed(2)}s ease-in-out infinite`
+    } else if (e === 'rainbow') {
+        motion.animation = `klHue ${cycleDur.toFixed(2)}s linear infinite`
+    } else if (e === 'swirl') {
+        motion.animation = `klHue ${cycleDur.toFixed(2)}s linear infinite`
+        motion.animationDelay = `${(-((ang + 180) / 360) * cycleDur).toFixed(2)}s`
+    } else if (e === 'wave') {
+        motion.animation = `klHue ${cycleDur.toFixed(2)}s linear infinite, klWave ${waveDur.toFixed(2)}s ease-in-out infinite`
+        motion.animationDelay = `0s, ${(-fx * waveDur).toFixed(2)}s`
+    } else if (e === 'twinkle') {
+        const seed = ((idx * 2654435761) % 1000) / 1000
+        motion.animation = `klTwinkle ${twinkleDur.toFixed(2)}s ease-in-out infinite`
+        motion.animationDelay = `${(-seed * twinkleDur).toFixed(2)}s`
+    } else if (e === 'reactive') {
+        // lights on press / hover, fades back to a faint ambient
+        motion.opacity = lit ? 1 : 0.12
+        motion.transition = 'opacity .28s ease'
+    }
+    // solid / gradient → static (no animation)
+
+    return {
+        color: effectColor(cfg, fx, fy),
+        strength: bright * glowK,
+        motion,
+        reactive: e === 'reactive',
+    }
+}
+
+/** Compute the inline style for one key's glow (see keyLightParts). */
 export function computeKeyLight(
     cfg: UnifiedLighting | undefined,
     fx: number,
@@ -249,93 +366,20 @@ export function computeKeyLight(
     lit: boolean,
     perKeyColor?: HsvColor,
 ): KeyLightResult | null {
-    if (!cfg || !cfg.enabled || cfg.effect === 'off') return null
-
-    // Per-key colour override (paint mode / device-reported colours): a steady glow
-    // of this key's own colour, ignoring the effect's spatial hue + animation. HSV
-    // bytes are 0–255. v == 0 means the LED is off → no glow.
-    if (perKeyColor) {
-        const pkBright = perKeyColor.v / 255
-        if (pkBright <= 0.01) return null
-        const pkHue = ((((perKeyColor.h / 255) * 360) % 360) + 360) % 360
-        const pkSat = perKeyColor.s / 255
-        const pkChroma = (0.05 + pkSat * 0.135).toFixed(3)
-        const pkColor = `oklch(0.68 ${pkChroma} ${pkHue.toFixed(1)})`
-        const pkGlowK = cfg.underglow !== false ? 1 : 0.6
-        return {
-            style: {
-                position: 'absolute',
-                inset: 0,
-                borderRadius: 'inherit',
-                pointerEvents: 'none',
-                boxShadow: `0 0 ${(oneU * 0.13).toFixed(1)}px ${mix(pkColor, pkBright * 58 * pkGlowK)}, 0 ${(oneU * 0.05).toFixed(1)}px ${(oneU * 0.22).toFixed(1)}px ${mix(pkColor, pkBright * 34 * pkGlowK)}`,
-                mixBlendMode: 'screen',
-            },
-            reactive: false,
-        }
-    }
-
-    const e = cfg.effect
-    const sat = cfg.sat ?? 0.9
-    const bright = cfg.brightness ?? 0.8
-    const speed = cfg.speed ?? 0.5
-    if (bright <= 0.01) return null
-
-    // base hue — position dependent for spatial effects
-    let hue = cfg.hue ?? 286
-    const ang = (Math.atan2(fy - 0.5, fx - 0.5) * 180) / Math.PI // -180..180
-    if (e === 'swirl') hue = cfg.hue + ang
-    else if (e === 'gradient') hue = cfg.hue + fx * 130
-    else if (e === 'rainbow') hue = cfg.hue + fx * 300
-    else if (e === 'wave') hue = cfg.hue + fx * 220
-    else if (cfg.rainbow) hue = cfg.hue + fx * 300 // rainbow colour on a static effect
-    hue = ((hue % 360) + 360) % 360
-
-    const chroma = (0.05 + sat * 0.135).toFixed(3)
-    const color = `oklch(0.68 ${chroma} ${hue.toFixed(1)})`
-
-    // backlight (face tint) vs underglow (outer bloom) weighting
-    const glowK = cfg.underglow !== false ? 1 : 0.6
-
+    const light = keyLightParts(cfg, fx, fy, idx, lit, perKeyColor)
+    if (!light) return null
+    const { color, strength } = light
     // glow ONLY around the key edges (underglow) — the cap face keeps its own colour
-    const haloCol = mix(color, bright * 58 * glowK)
-    const haloSoft = mix(color, bright * 34 * glowK)
-
-    const style: CSSProperties = {
-        position: 'absolute',
-        inset: 0,
-        borderRadius: 'inherit',
-        pointerEvents: 'none',
-        boxShadow: `0 0 ${(oneU * 0.13).toFixed(1)}px ${haloCol}, 0 ${(oneU * 0.05).toFixed(1)}px ${(oneU * 0.22).toFixed(1)}px ${haloSoft}`,
-        mixBlendMode: 'screen',
+    return {
+        style: {
+            position: 'absolute',
+            inset: 0,
+            borderRadius: 'inherit',
+            pointerEvents: 'none',
+            boxShadow: `0 0 ${(oneU * 0.13).toFixed(1)}px ${mix(color, strength * 58)}, 0 ${(oneU * 0.05).toFixed(1)}px ${(oneU * 0.22).toFixed(1)}px ${mix(color, strength * 34)}`,
+            mixBlendMode: 'screen',
+            ...light.motion,
+        },
+        reactive: light.reactive,
     }
-
-    // durations from speed (faster speed → shorter cycle)
-    const cycleDur = lerp(15, 2.6, speed)
-    const breatheDur = lerp(6.5, 1.5, speed)
-    const waveDur = lerp(5.5, 1.6, speed)
-    const twinkleDur = lerp(4.2, 1.3, speed)
-
-    if (e === 'breathe') {
-        style.animation = `klBreathe ${breatheDur.toFixed(2)}s ease-in-out infinite`
-    } else if (e === 'rainbow') {
-        style.animation = `klHue ${cycleDur.toFixed(2)}s linear infinite`
-    } else if (e === 'swirl') {
-        style.animation = `klHue ${cycleDur.toFixed(2)}s linear infinite`
-        style.animationDelay = `${(-((ang + 180) / 360) * cycleDur).toFixed(2)}s`
-    } else if (e === 'wave') {
-        style.animation = `klHue ${cycleDur.toFixed(2)}s linear infinite, klWave ${waveDur.toFixed(2)}s ease-in-out infinite`
-        style.animationDelay = `0s, ${(-fx * waveDur).toFixed(2)}s`
-    } else if (e === 'twinkle') {
-        const seed = ((idx * 2654435761) % 1000) / 1000
-        style.animation = `klTwinkle ${twinkleDur.toFixed(2)}s ease-in-out infinite`
-        style.animationDelay = `${(-seed * twinkleDur).toFixed(2)}s`
-    } else if (e === 'reactive') {
-        // lights on press / hover, fades back to a faint ambient
-        style.opacity = lit ? 1 : 0.12
-        style.transition = 'opacity .28s ease'
-    }
-    // solid / gradient → static (no animation)
-
-    return { style, reactive: e === 'reactive' }
 }

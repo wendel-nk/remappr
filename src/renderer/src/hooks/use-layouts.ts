@@ -1,7 +1,8 @@
 // pattern-check: skip mechanical port — useLayout now reads from service.getPhysicalLayouts() and uses neutral PhysicalLayout
 import type { PhysicalLayout } from '@firmware/types'
-import { Dispatch, SetStateAction, useEffect, useState } from 'react'
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react'
 import useConnectionStore from '@/stores/connectionStore'
+import useLayoutLookupStore from '@/stores/layoutLookupStore'
 
 interface UseLayoutsReturn {
     layouts: PhysicalLayout[] | undefined
@@ -12,6 +13,9 @@ interface UseLayoutsReturn {
 
 export function useLayout(): UseLayoutsReturn {
     const service = useConnectionStore((s) => s.service)
+    // While the keyboard's real layout is being looked up, the service only
+    // has a placeholder grid: report no layout so nothing draws or saves it.
+    const finding = useLayoutLookupStore((s) => s.finding)
 
     const [layouts, setLayouts] = useState<PhysicalLayout[] | undefined>(
         undefined,
@@ -59,8 +63,30 @@ export function useLayout(): UseLayoutsReturn {
         }
     }, [service])
 
+    // When a lookup ends, read the layouts once more without blanking them:
+    // the found layout has usually arrived already, hidden, through its
+    // change notice; this catches an adapter that sends none.
+    const wasFinding = useRef(finding)
+    useEffect((): void | (() => void) => {
+        const ended = wasFinding.current && !finding
+        wasFinding.current = finding
+        if (!ended || !service) return
+        let isCancelled = false
+        service
+            .getPhysicalLayouts()
+            .then((got) => {
+                if (!isCancelled) setLayouts(got.layouts)
+            })
+            .catch((error) => {
+                console.error('Failed to fetch layouts:', error)
+            })
+        return (): void => {
+            isCancelled = true
+        }
+    }, [service, finding])
+
     return {
-        layouts,
+        layouts: finding ? undefined : layouts,
         setLayouts,
         selectedPhysicalLayoutIndex,
         setSelectedPhysicalLayoutIndex,

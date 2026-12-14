@@ -27,6 +27,10 @@ export interface ActionTypeSelectorProps {
     // still display). Used by KeyActionPicker to drop ZMK runtime
     // &macro_* / &combo_* behaviors — those have catalog tiles.
     hideIds?: ReadonlySet<string>
+    /** For a visible field label: the trigger's id, and the ids that name
+     *  it (the label, then the trigger itself so its value is read too). */
+    id?: string
+    labelledBy?: string
 }
 
 export const ActionTypeSelector = ({
@@ -36,6 +40,8 @@ export const ActionTypeSelector = ({
     placeholder = 'Select action...',
     className,
     hideIds,
+    id,
+    labelledBy,
 }: ActionTypeSelectorProps): JSX.Element => {
     const [open, setOpen] = useState(false)
 
@@ -62,6 +68,8 @@ export const ActionTypeSelector = ({
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
                 <Button
+                    id={id}
+                    aria-labelledby={labelledBy}
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
