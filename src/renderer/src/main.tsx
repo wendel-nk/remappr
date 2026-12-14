@@ -7,9 +7,13 @@ import { silenceConsoleInProduction } from '@shared/logger.ts'
 // actions await the load; Remappr's HID-filter precedence no longer depends on
 // import order (discovery.ts pins it by priority).
 import { ensureFirmwareClientsLoaded } from '@/transport/adapter/firmwareClients'
+import { novelopsOrigin, startReviewMode } from '@/lib/reviewMode'
 import './index.css'
 
 silenceConsoleInProduction()
+
+// NovelOps review mode: only in a tab opened from a NovelOps review room (see lib/reviewMode.ts).
+startReviewMode(window, novelopsOrigin(import.meta.env.VITE_NOVELOPS_ORIGIN))
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <StrictMode>
