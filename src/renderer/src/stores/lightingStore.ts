@@ -6,7 +6,7 @@ import {
     type SimLighting,
     type UnifiedLighting,
 } from '@/features/lighting/engine'
-import { pickSim } from '@/features/firmware/RgbSettingsModal/lightingUndo'
+import { pickSim } from '@/stores/lightingUndo'
 
 /**
  * Editor/demo RGB-simulation state — the source the keyboard stage reflects live.

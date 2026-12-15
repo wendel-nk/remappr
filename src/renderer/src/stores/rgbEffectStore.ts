@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import type { RgbEffectState } from '@firmware/service'
-import { baselineAfterEffect } from '@/features/firmware/RgbSettingsModal/lightingUndo'
+import { baselineAfterEffect } from '@/stores/lightingUndo'
 
 /**
  * Cache of the connected keyboard's global RGB effect (brightness/effect/speed/
@@ -12,8 +12,9 @@ import { baselineAfterEffect } from '@/features/firmware/RgbSettingsModal/lighti
  *
  * `baseline` is what "Undo changes" goes back to: the first effect read after
  * connecting, moved to the current effect when the user saves to the keyboard
- * (markSaved) or the firmware discards its preview (setBaseline). Cleared on
- * disconnect (effect → null).
+ * (markSaved) or the firmware discards its preview (setBaseline). Cleared
+ * (clear) by connectionStore on every service change, so one keyboard's
+ * snapshot can never be written onto another.
  */
 interface RgbEffectStoreState {
     effect: RgbEffectState | null
@@ -22,6 +23,8 @@ interface RgbEffectStoreState {
     setBaseline: (baseline: RgbEffectState | null) => void
     /** The current effect is now saved on the keyboard: undo returns here. */
     markSaved: () => void
+    /** Forget the effect and its snapshot (the connection changed). */
+    clear: () => void
 }
 
 const useRgbEffectStore = create<RgbEffectStoreState>()(
@@ -35,6 +38,7 @@ const useRgbEffectStore = create<RgbEffectStoreState>()(
             })),
         setBaseline: (baseline) => set({ baseline }),
         markSaved: () => set((s) => ({ baseline: s.effect })),
+        clear: () => set({ effect: null, baseline: null }),
     })),
 )
 

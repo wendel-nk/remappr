@@ -2,9 +2,11 @@
 //
 // "Undo changes" puts the lighting back to a snapshot: what was read from the
 // keyboard when it connected (or the panel first loaded), moved forward each
-// time the user presses Save to keyboard. These helpers decide when the
-// snapshot is taken and whether anything differs from it; the bindings
-// (DeviceRgbControls, SimulationPanel) write the snapshot back.
+// time the user presses Save to keyboard. The snapshot belongs to one
+// connection: connectionStore clears it whenever the service changes
+// (disconnect, reconnect, another keyboard, a dongle node view). These helpers
+// decide when the snapshot is taken and whether anything differs from it; the
+// bindings (DeviceRgbControls, SimulationPanel) write the snapshot back.
 import type { RgbEffectState } from '@firmware/service'
 import type { SimLighting } from '@/features/lighting/engine'
 

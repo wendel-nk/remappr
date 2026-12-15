@@ -13,7 +13,7 @@ import {
     type LightingEffect,
 } from '@/features/lighting/engine'
 
-import { pickSim, sameSim } from './lightingUndo'
+import { pickSim, sameSim } from '@/stores/lightingUndo'
 import { RgbControls, type RgbControlsModel } from './RgbControls'
 
 export function SimulationPanel(): JSX.Element {

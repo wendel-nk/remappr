@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { RgbEffectState } from '@firmware/service'
 import { SIM_DEFAULTS } from '@/features/lighting/engine'
-import useRgbEffectStore from '@/stores/rgbEffectStore'
-import useLightingStore from '@/stores/lightingStore'
+import useRgbEffectStore from './rgbEffectStore'
+import useLightingStore from './lightingStore'
 
 import {
     baselineAfterEffect,
@@ -11,7 +11,7 @@ import {
     pickSim,
     sameEffect,
     sameSim,
-} from './lightingUndo'
+} from '@/stores/lightingUndo'
 
 const fx = (patch: Partial<RgbEffectState> = {}): RgbEffectState => ({
     mode: 3,

@@ -151,7 +151,11 @@ export function RgbSheet({
         <>
             {activeSection === 'backlight' &&
                 (rgb ? (
-                    <DeviceRgbControls ref={controlsRef} rgb={rgb} />
+                    <DeviceRgbControls
+                        ref={controlsRef}
+                        rgb={rgb}
+                        busy={busy}
+                    />
                 ) : (
                     <SimulationPanel />
                 ))}
@@ -170,7 +174,11 @@ export function RgbSheet({
             )}
             {activeSection === 'underglow' &&
                 (rgb ? (
-                    <DeviceRgbControls ref={controlsRef} rgb={rgb} />
+                    <DeviceRgbControls
+                        ref={controlsRef}
+                        rgb={rgb}
+                        busy={busy}
+                    />
                 ) : (
                     <ComingSoon
                         title="Underglow"
@@ -233,8 +241,13 @@ export function RgbSheet({
                         >
                             Save to keyboard
                         </button>
-                        {/* Backlight and underglow carry their own Undo
-                            changes (the snapshot); don't show two. */}
+                        {/* ZMK only (rgb.discard): the firmware's own preview
+                            discard. Backlight and underglow carry their own
+                            Undo changes (the snapshot write), so it's hidden
+                            there to avoid two buttons with one label. After
+                            a snapshot Undo, ZMK may still report pending
+                            changes (the write is a preview), so Save stays
+                            enabled until the user saves or discards. */}
                         {rgb.discard &&
                             activeSection !== 'backlight' &&
                             activeSection !== 'underglow' && (

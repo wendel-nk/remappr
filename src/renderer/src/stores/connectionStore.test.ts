@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useConnectionStore from './connectionStore'
 import useConfigStore from './configStore'
 import useLayerSelectionStore from './layerSelectionStore'
-import type { KeyboardService, NodeView } from '@firmware/service'
+import useRgbEffectStore from './rgbEffectStore'
+import type {
+    KeyboardService,
+    NodeView,
+    RgbEffectState,
+} from '@firmware/service'
 
 /* A behind-dongle node view: read-only, shares the dongle RPC, so its own
  * disconnect is a no-op on the transport (tracked here to prove the store
@@ -395,5 +400,70 @@ describe('connectionStore hardware default layer', () => {
         useLayerSelectionStore.getState().setSelectedLayerIndex(1)
         h.push(0)
         expect(selected()).toBe(0)
+    })
+})
+
+describe('connectionStore clears the lighting Undo snapshot', () => {
+    const fx = (mode: number): RgbEffectState => ({
+        mode,
+        brightness: 200,
+        speed: 128,
+        color: { h: 170, s: 255, v: 255 },
+    })
+    const seed = (): void => {
+        const rgb = useRgbEffectStore.getState()
+        rgb.setEffect(fx(1)) // first read → snapshot
+        rgb.setEffect(fx(2)) // an edit
+        expect(useRgbEffectStore.getState().baseline).toEqual(fx(1))
+    }
+    const cleared = (): void =>
+        expect(useRgbEffectStore.getState()).toMatchObject({
+            effect: null,
+            baseline: null,
+        })
+
+    beforeEach(() => {
+        useConnectionStore.getState().resetConnection()
+        useRgbEffectStore.getState().clear()
+    })
+
+    it('on a switch to another keyboard (no null in between)', () => {
+        const { service: a } = makeDongle(ROSTER)
+        const { service: b } = makeDongle(ROSTER)
+        useConnectionStore.getState().setService(a)
+        seed()
+        useConnectionStore.getState().setService(b)
+        cleared()
+    })
+
+    it('on disconnect and reconnect of the same keyboard', () => {
+        const { service } = makeDongle(ROSTER)
+        useConnectionStore.getState().setService(service)
+        seed()
+        useConnectionStore.getState().resetConnection()
+        cleared()
+        useConnectionStore.getState().setService(service)
+        seed()
+        useConnectionStore.getState().setService(null)
+        cleared()
+    })
+
+    it('on openNode and returnToParent', async () => {
+        const { service: dongle } = makeDongle(ROSTER)
+        useConnectionStore.getState().setService(dongle, 'ble')
+        seed()
+        await useConnectionStore.getState().openNode(0x0007)
+        cleared()
+        seed()
+        useConnectionStore.getState().returnToParent()
+        cleared()
+    })
+
+    it('keeps it when the same service is set again', () => {
+        const { service } = makeDongle(ROSTER)
+        useConnectionStore.getState().setService(service)
+        seed()
+        useConnectionStore.getState().setService(service)
+        expect(useRgbEffectStore.getState().baseline).toEqual(fx(1))
     })
 })
