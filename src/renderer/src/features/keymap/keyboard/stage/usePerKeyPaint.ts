@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { HsvColor, KeyboardService } from '@firmware/service'
 import usePerKeyPaintStore from '@/stores/perKeyPaintStore'
 import useLightingCatalogStore from '@/stores/lightingCatalogStore'
+import useRgbEffectStore from '@/stores/rgbEffectStore'
 import { saveWithToast } from '@/lib/saveWithToast'
 
 const PER_KEY_BATCH_MAX = 9
@@ -91,11 +92,20 @@ export function usePerKeyPaint(
             if (perKeyIdx >= 0 && rgb.getEffect && rgb.setEffect) {
                 const cur = await rgb.getEffect()
                 if (!cancelled && cur.mode !== perKeyIdx) {
-                    await saveWithToast(
-                        () => rgb.setEffect!({ ...cur, mode: perKeyIdx }),
+                    const perKey = { ...cur, mode: perKeyIdx }
+                    const switched = await saveWithToast(
+                        async () => {
+                            await rgb.setEffect!(perKey)
+                            return true
+                        },
                         null,
                         'Could not switch to the Per-key RGB effect',
                     )
+                    // Keep the cached effect in step with the keyboard, so the
+                    // Backlight controls show the switch and Undo changes
+                    // (which compares against the snapshot) can take it back.
+                    if (switched && !cancelled)
+                        useRgbEffectStore.getState().setEffect(perKey)
                 }
             } else {
                 console.warn(

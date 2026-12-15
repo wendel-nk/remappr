@@ -6,10 +6,10 @@
 // never firmware bytes — so any source (sim store or device) drives the same UI.
 import { iconFor } from './effectIcons'
 import { NkRgbControls } from './NkRgbControls'
-import { ResetDefaultsButton } from './ResetDefaultsButton'
 import { useRgbLook } from './rgbLook'
 import { RgbSlider } from './RgbSlider'
 import { RgbToggle } from './RgbToggle'
+import { UndoChangesButton } from './UndoChangesButton'
 
 // hues for the swatch row (base hues; multi-hue effects ignore them).
 const HUE_SWATCHES: number[] = [25, 90, 152, 250, 286, 320]
@@ -49,11 +49,10 @@ export interface RgbControlsProps {
             >
         >,
     ) => void
-    /** Reset to the lighting's defaults. Omit when they aren't known (a
-     *  connected keyboard): the button is then unavailable, with
-     *  `resetUnavailableReason` as its tooltip. */
-    onReset?: () => void
-    resetUnavailableReason?: string
+    /** Put the lighting back to its snapshot (first read, or last save). */
+    onUndo?: () => void
+    /** Something differs from the snapshot; Undo changes is disabled otherwise. */
+    canUndo?: boolean
     /** Optional presentation toggles (demo mode). Omit for device mode. */
     toggles?: RgbControlsToggles
     note?: string
@@ -70,8 +69,8 @@ function ClassicRgbControls({
     model,
     onEffect,
     onChange,
-    onReset,
-    resetUnavailableReason,
+    onUndo,
+    canUndo,
     toggles,
     note,
 }: RgbControlsProps): JSX.Element {
@@ -195,11 +194,10 @@ function ClassicRgbControls({
                 </div>
             )}
 
-            <ResetDefaultsButton
-                onReset={onReset}
-                unavailableReason={resetUnavailableReason}
-                className="mr-auto text-xs text-muted-foreground hover:text-foreground"
-                inertClassName="hover:text-muted-foreground"
+            <UndoChangesButton
+                onUndo={onUndo}
+                canUndo={!!canUndo}
+                className="mr-auto text-xs text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
             />
         </div>
     )

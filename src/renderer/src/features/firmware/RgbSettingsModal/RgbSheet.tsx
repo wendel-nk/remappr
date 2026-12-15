@@ -62,6 +62,8 @@ export function RgbSheet({
     const section = useRgbSheetStore((s) => s.section)
     const setSection = useRgbSheetStore((s) => s.setSection)
     const setCachedEffect = useRgbEffectStore((s) => s.setEffect)
+    const setBaseline = useRgbEffectStore((s) => s.setBaseline)
+    const markSaved = useRgbEffectStore((s) => s.markSaved)
     const controlsRef = useRef<DeviceRgbControlsHandle>(null)
     const [pendingState, setPendingState] = useState<{
         source: NonNullable<typeof rgb>
@@ -106,6 +108,8 @@ export function RgbSheet({
         try {
             await controlsRef.current?.flushPreview()
             await rgb.save()
+            // What's saved on the keyboard is now what Undo changes returns to.
+            markSaved()
             setPendingState({ source: rgb, value: false })
             toast.success('RGB settings saved to keyboard')
         } catch (error) {
@@ -123,9 +127,14 @@ export function RgbSheet({
         setBusy(true)
         try {
             await controlsRef.current?.cancelPreview()
-            const restored = await rgb.discard()
-            if (restored) setCachedEffect(restored)
-            else if (rgb.getEffect) setCachedEffect(await rgb.getEffect())
+            const restored =
+                (await rgb.discard()) ??
+                (rgb.getEffect ? await rgb.getEffect() : null)
+            if (restored) {
+                setCachedEffect(restored)
+                // Discard returns the saved lighting: keep it as the snapshot.
+                setBaseline(restored)
+            }
             setPendingState({ source: rgb, value: false })
             toast.success('RGB preview discarded')
         } catch (error) {
@@ -142,7 +151,11 @@ export function RgbSheet({
         <>
             {activeSection === 'backlight' &&
                 (rgb ? (
-                    <DeviceRgbControls ref={controlsRef} rgb={rgb} />
+                    <DeviceRgbControls
+                        ref={controlsRef}
+                        rgb={rgb}
+                        busy={busy}
+                    />
                 ) : (
                     <SimulationPanel />
                 ))}
@@ -161,7 +174,11 @@ export function RgbSheet({
             )}
             {activeSection === 'underglow' &&
                 (rgb ? (
-                    <DeviceRgbControls ref={controlsRef} rgb={rgb} />
+                    <DeviceRgbControls
+                        ref={controlsRef}
+                        rgb={rgb}
+                        busy={busy}
+                    />
                 ) : (
                     <ComingSoon
                         title="Underglow"
@@ -224,16 +241,25 @@ export function RgbSheet({
                         >
                             Save to keyboard
                         </button>
-                        {rgb.discard && (
-                            <button
-                                type="button"
-                                disabled={quiet}
-                                onClick={(): void => void discard()}
-                                className={BUTTON_SECONDARY}
-                            >
-                                Undo changes
-                            </button>
-                        )}
+                        {/* ZMK only (rgb.discard): the firmware's own preview
+                            discard. Backlight and underglow carry their own
+                            Undo changes (the snapshot write), so it's hidden
+                            there to avoid two buttons with one label. After
+                            a snapshot Undo, ZMK may still report pending
+                            changes (the write is a preview), so Save stays
+                            enabled until the user saves or discards. */}
+                        {rgb.discard &&
+                            activeSection !== 'backlight' &&
+                            activeSection !== 'underglow' && (
+                                <button
+                                    type="button"
+                                    disabled={quiet}
+                                    onClick={(): void => void discard()}
+                                    className={BUTTON_SECONDARY}
+                                >
+                                    Undo changes
+                                </button>
+                            )}
                     </div>
                 )}
             </aside>

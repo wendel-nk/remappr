@@ -11,6 +11,7 @@ import {
     useEffect,
     useImperativeHandle,
     useMemo,
+    useState,
 } from 'react'
 
 import type { RgbApi, RgbEffectState } from '@firmware/service'
@@ -20,12 +21,14 @@ import useLightingCatalogStore from '@/stores/lightingCatalogStore'
 import useRgbEffectStore from '@/stores/rgbEffectStore'
 
 import { RgbControls, type RgbControlsModel } from './RgbControls'
-import { resetUnavailableReason } from './resetDefaults'
-import { useRgbLook } from './rgbLook'
+import { canUndoEffect } from '@/stores/lightingUndo'
 import { PreviewWriteQueue } from './previewWriteQueue'
+import { undoLighting } from './undoLighting'
 
 interface Props {
     rgb: RgbApi
+    /** The sheet is saving or discarding: hold Undo until it's done. */
+    busy?: boolean
 }
 
 export interface DeviceRgbControlsHandle {
@@ -43,10 +46,12 @@ const hueToDeg = (h: number): number => Math.round((h / 255) * 360)
 const degToHue = (d: number): number => Math.round((d / 360) * 255)
 
 export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
-    function DeviceRgbControls({ rgb }, ref): JSX.Element {
+    function DeviceRgbControls({ rgb, busy = false }, ref): JSX.Element {
         const state = useRgbEffectStore((s) => s.effect)
         const setCached = useRgbEffectStore((s) => s.setEffect)
-        const look = useRgbLook()
+        const baseline = useRgbEffectStore((s) => s.baseline)
+        // An Undo write is running: edits and a second Undo wait for it.
+        const [undoing, setUndoing] = useState(false)
         // Prefer the connected board's parsed VIA lighting menu (real effect names),
         // matched by subsystem kind; else the firmware-generic catalog from the facade.
         const boardCatalog = useLightingCatalogStore((s) => s.catalog)
@@ -118,10 +123,36 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
         }
 
         const apply = (patch: Partial<RgbEffectState>): void => {
-            if (!state) return
+            if (!state || undoing) return
             const next = { ...state, ...patch }
             setCached(next) // instant UI + glow
             previewQueue.schedule(next)
+        }
+
+        // Undo changes: drop any pending preview, then write the snapshot
+        // (first read on connect, or the last save) back to the keyboard
+        // through the preview queue, so Save (which flushes the queue first)
+        // waits for it. A failed write puts the controls back to what the
+        // keyboard really has.
+        const undo = async (): Promise<void> => {
+            if (!baseline || undoing || busy) return
+            setUndoing(true)
+            try {
+                await saveWithToast(
+                    () =>
+                        undoLighting({
+                            queue: previewQueue,
+                            target: baseline,
+                            previous: state,
+                            setCached,
+                            read: () => rgb.getEffect!(),
+                        }),
+                    null,
+                    'Undo lighting changes failed',
+                )
+            } finally {
+                setUndoing(false)
+            }
         }
 
         const name = state ? (cat.effects[state.mode] ?? '') : ''
@@ -170,16 +201,8 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
                         next.enabled = patch.enabled
                     apply(next)
                 }}
-                // No reset: QMK/VIA and ZMK don't report a keyboard's
-                // factory lighting, and re-reading the keyboard only returns
-                // what's already shown (previews are written live).
-                resetUnavailableReason={resetUnavailableReason(
-                    rgb.discard
-                        ? look === 'nk'
-                            ? 'Undo changes'
-                            : 'Discard'
-                        : undefined,
-                )}
+                onUndo={() => void undo()}
+                canUndo={!undoing && !busy && canUndoEffect(state, baseline)}
             />
         )
     },

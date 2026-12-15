@@ -10,6 +10,7 @@ import useConfigStore from '@/stores/configStore'
 import useLayerSelectionStore from '@/stores/layerSelectionStore'
 import useKeymapStore from '@/stores/keymapStore'
 import useLightingCatalogStore from '@/stores/lightingCatalogStore'
+import useRgbEffectStore from '@/stores/rgbEffectStore'
 import { createOsBackedKeyTest } from '@/features/keymap/keyboard/stage/osBackedKeyTest'
 
 // Teardown for the connected keyboard's default-layer subscription (Feature 1).
@@ -151,6 +152,12 @@ const useConnectionStore = create<ConnectionState>()(
                         }
                     })
                 }
+                // The cached lighting and its Undo snapshot belong to the
+                // previous service: drop them on any swap (reconnect, another
+                // keyboard, node view, back to the dongle) so Undo can't write
+                // one board's lighting onto another.
+                if (get().service !== service)
+                    useRgbEffectStore.getState().clear()
                 set({ service, communication: communication ?? null })
                 // Guard against stale async writes: if the user disconnects or
                 // connects a different device before any of the awaited reads
@@ -305,6 +312,7 @@ const useConnectionStore = create<ConnectionState>()(
                 configReseedUnsub?.()
                 configReseedUnsub = null
                 useLightingCatalogStore.getState().setCatalog(null)
+                useRgbEffectStore.getState().clear()
                 set({
                     service: null,
                     parentService: null,
