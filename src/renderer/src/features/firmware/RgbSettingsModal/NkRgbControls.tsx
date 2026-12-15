@@ -18,7 +18,7 @@ import {
 import { cn } from '@/lib/cn'
 import { effectLabel, effectOrder, effectSwatch } from './effectSwatch'
 import type { RgbControlsProps } from './RgbControls'
-import { ResetDefaultsButton } from './ResetDefaultsButton'
+import { UndoChangesButton } from './UndoChangesButton'
 
 /** Effects listed before "Show all". */
 const FIRST_EFFECTS = 8
@@ -91,8 +91,8 @@ export function NkRgbControls({
     model,
     onEffect,
     onChange,
-    onReset,
-    resetUnavailableReason,
+    onUndo,
+    canUndo,
     toggles,
     note,
 }: RgbControlsProps): JSX.Element {
@@ -300,11 +300,10 @@ export function NkRgbControls({
                 </div>
             )}
 
-            <ResetDefaultsButton
-                onReset={onReset}
-                unavailableReason={resetUnavailableReason}
+            <UndoChangesButton
+                onUndo={onUndo}
+                canUndo={!!canUndo}
                 className={cn(BUTTON_TEXT, 'self-start')}
-                inertClassName="hover:text-primary"
             />
         </div>
     )

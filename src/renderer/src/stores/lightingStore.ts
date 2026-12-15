@@ -6,6 +6,7 @@ import {
     type SimLighting,
     type UnifiedLighting,
 } from '@/features/lighting/engine'
+import { pickSim } from '@/features/firmware/RgbSettingsModal/lightingUndo'
 
 /**
  * Editor/demo RGB-simulation state — the source the keyboard stage reflects live.
@@ -24,7 +25,12 @@ interface LightingState extends SimLighting {
     device: UnifiedLighting | null
     setLighting: (patch: Partial<SimLighting>) => void
     setDevice: (device: UnifiedLighting | null) => void
-    reset: () => void
+    /** Snapshot "Undo changes" returns to (session-only, not persisted). */
+    baseline: SimLighting | null
+    /** Take the snapshot from the current state, once per session. */
+    captureBaseline: () => void
+    /** Put the simulation back to the snapshot. */
+    undo: () => void
 }
 
 const useLightingStore = create<LightingState>()(
@@ -33,9 +39,12 @@ const useLightingStore = create<LightingState>()(
             (set) => ({
                 ...SIM_DEFAULTS,
                 device: null,
+                baseline: null,
                 setLighting: (patch) => set((s) => ({ ...s, ...patch })),
                 setDevice: (device) => set({ device }),
-                reset: () => set({ ...SIM_DEFAULTS }),
+                captureBaseline: () =>
+                    set((s) => (s.baseline ? s : { baseline: pickSim(s) })),
+                undo: () => set((s) => (s.baseline ? { ...s.baseline } : s)),
             }),
             {
                 name: 'remappr.rgb',

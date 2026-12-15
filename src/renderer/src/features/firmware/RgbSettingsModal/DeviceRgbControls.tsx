@@ -20,8 +20,7 @@ import useLightingCatalogStore from '@/stores/lightingCatalogStore'
 import useRgbEffectStore from '@/stores/rgbEffectStore'
 
 import { RgbControls, type RgbControlsModel } from './RgbControls'
-import { resetUnavailableReason } from './resetDefaults'
-import { useRgbLook } from './rgbLook'
+import { canUndoEffect } from './lightingUndo'
 import { PreviewWriteQueue } from './previewWriteQueue'
 
 interface Props {
@@ -46,7 +45,7 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
     function DeviceRgbControls({ rgb }, ref): JSX.Element {
         const state = useRgbEffectStore((s) => s.effect)
         const setCached = useRgbEffectStore((s) => s.setEffect)
-        const look = useRgbLook()
+        const baseline = useRgbEffectStore((s) => s.baseline)
         // Prefer the connected board's parsed VIA lighting menu (real effect names),
         // matched by subsystem kind; else the firmware-generic catalog from the facade.
         const boardCatalog = useLightingCatalogStore((s) => s.catalog)
@@ -124,6 +123,20 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
             previewQueue.schedule(next)
         }
 
+        // Undo changes: drop any pending preview, then write the snapshot
+        // (first read on connect, or the last save) back to the keyboard.
+        const undo = async (): Promise<void> => {
+            if (!baseline) return
+            const target = baseline
+            await previewQueue.cancel()
+            setCached(target) // instant UI + glow
+            await saveWithToast(
+                () => rgb.setEffect!(target),
+                null,
+                'Undo lighting changes failed',
+            )
+        }
+
         const name = state ? (cat.effects[state.mode] ?? '') : ''
         const usesColor = cat.hasColor && !COLORLESS_EFFECT.test(name)
 
@@ -170,16 +183,8 @@ export const DeviceRgbControls = forwardRef<DeviceRgbControlsHandle, Props>(
                         next.enabled = patch.enabled
                     apply(next)
                 }}
-                // No reset: QMK/VIA and ZMK don't report a keyboard's
-                // factory lighting, and re-reading the keyboard only returns
-                // what's already shown (previews are written live).
-                resetUnavailableReason={resetUnavailableReason(
-                    rgb.discard
-                        ? look === 'nk'
-                            ? 'Undo changes'
-                            : 'Discard'
-                        : undefined,
-                )}
+                onUndo={() => void undo()}
+                canUndo={canUndoEffect(state, baseline)}
             />
         )
     },

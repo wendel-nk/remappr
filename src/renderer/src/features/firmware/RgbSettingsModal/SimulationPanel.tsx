@@ -5,7 +5,7 @@
 // persisted sim store; the keyboard stage reflects it live through the glow engine.
 // When a device IS connected the modal shows <DeviceRgbControls> instead, which
 // drives the keyboard and mirrors its settings to the same glow.
-import { toast } from 'sonner'
+import { useEffect } from 'react'
 
 import useLightingStore from '@/stores/lightingStore'
 import {
@@ -13,6 +13,7 @@ import {
     type LightingEffect,
 } from '@/features/lighting/engine'
 
+import { pickSim, sameSim } from './lightingUndo'
 import { RgbControls, type RgbControlsModel } from './RgbControls'
 
 export function SimulationPanel(): JSX.Element {
@@ -25,7 +26,28 @@ export function SimulationPanel(): JSX.Element {
     const underglow = useLightingStore((s) => s.underglow)
     const backlight = useLightingStore((s) => s.backlight)
     const set = useLightingStore((s) => s.setLighting)
-    const reset = useLightingStore((s) => s.reset)
+    const baseline = useLightingStore((s) => s.baseline)
+    const captureBaseline = useLightingStore((s) => s.captureBaseline)
+    const undo = useLightingStore((s) => s.undo)
+
+    // Snapshot for "Undo changes": the simulation as it was when the
+    // controls were first shown this session.
+    useEffect(() => captureBaseline(), [captureBaseline])
+    const canUndo =
+        !!baseline &&
+        !sameSim(
+            pickSim({
+                effect,
+                bright,
+                speed,
+                hue,
+                sat,
+                perKey,
+                underglow,
+                backlight,
+            }),
+            baseline,
+        )
 
     // hue is irrelevant for the spatial multi-hue effects (they spread across X).
     const hueLess = effect === 'rainbow' || effect === 'swirl'
@@ -60,10 +82,8 @@ export function SimulationPanel(): JSX.Element {
                     ...(patch.hue !== undefined && { hue: patch.hue }),
                 })
             }
-            onReset={() => {
-                reset()
-                toast.success('Lighting reset to defaults')
-            }}
+            onUndo={undo}
+            canUndo={canUndo}
             toggles={{
                 underglow,
                 backlight,
