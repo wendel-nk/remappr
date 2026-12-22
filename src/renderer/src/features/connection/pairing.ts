@@ -2,10 +2,15 @@
 //
 // Which browser picker "Pair new device" opens, so nobody has to know how
 // their keyboard talks. A page can't see a keyboard before it is picked, and
-// each kind (raw HID, serial, Bluetooth) has its own picker that needs its own
-// click, so the kinds are tried in the likeliest order instead: the kind that
-// last worked in this browser, then raw HID (QMK / VIA, which NovelKeys boards
-// use), serial (ZMK) and Bluetooth.
+// each kind (raw HID, serial, Bluetooth) has its own picker, so the kinds are
+// offered in the likeliest order instead: the kind that last worked in this
+// browser, then raw HID (QMK / VIA, which NovelKeys boards use), serial (ZMK)
+// and Bluetooth.
+//
+// The next picker waits for a click of its own. Chromium would let one click
+// open both if the first closed within about 5 seconds, but then it would
+// depend on how fast someone reads the list, and anyone who closed it on
+// purpose would get a second one they didn't ask for.
 import type { TransportFactory } from '@/transport/types'
 
 export type PairKind = TransportFactory['communication']
@@ -35,6 +40,34 @@ export function nextToTry(
 ): TransportFactory | null {
     if (order.length < 2) return null
     return order[(order.indexOf(tried) + 1) % order.length]
+}
+
+/** A picker trip that didn't end with a connected keyboard. */
+export interface PairMiss {
+    tried: TransportFactory
+    outcome: Exclude<PairOutcome, 'paired'>
+}
+
+export interface PairOffer {
+    /** What "Pair new device" opens. */
+    pair: TransportFactory
+    /** What "My keyboard wasn't listed" opens. Only after a picker was closed
+     *  without a pick: a keyboard that was picked but wouldn't open (in use, no
+     *  permission) was in the right list, so there it's trying again that
+     *  leads. */
+    other: TransportFactory | null
+}
+
+export function pairOffer(
+    order: readonly TransportFactory[],
+    miss: PairMiss | null,
+): PairOffer {
+    if (!miss) return { pair: order[0], other: null }
+    return {
+        pair: miss.tried,
+        other:
+            miss.outcome === 'cancelled' ? nextToTry(order, miss.tried) : null,
+    }
 }
 
 export function loadLastPairKind(): PairKind | null {

@@ -1,10 +1,11 @@
 // pattern-check: skip — small UI component, picks which browser picker to open
 //
-// One button that opens the likeliest picker (see pairing.ts). Only when the
-// keyboard isn't in it does the button for the next picker appear; the full
-// menu of connection types stays as a small link for people who know theirs.
+// One button that opens the likeliest picker (see pairing.ts). Only when it was
+// closed without a pick does the button for the next picker appear; the full
+// menu of connection types stays as a small link for people who know theirs,
+// and for a keyboard that wouldn't open.
 import { Bluetooth, Cable, ChevronDown, Plus, Usb } from 'lucide-react'
-import { useMemo, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { Button } from '@/ui/button'
 import { cn } from '@/lib/cn'
 import {
@@ -15,8 +16,9 @@ import {
 } from '@/ui/dropdown-menu'
 import {
     loadLastPairKind,
-    nextToTry,
     pairingOrder,
+    pairOffer,
+    type PairMiss,
     type PairOutcome,
 } from '@/features/connection/pairing'
 import type { TransportFactory } from '@/transport/types'
@@ -57,6 +59,8 @@ function presentTransport(t: TransportFactory): TransportPresentation {
     }
 }
 
+const BUSY = 'aria-disabled:cursor-default aria-disabled:opacity-50'
+
 export function PairNewButton({
     transports,
     onRequestNew,
@@ -67,24 +71,45 @@ export function PairNewButton({
         () => pairingOrder(transports, loadLastPairKind()),
         [transports],
     )
-    // The kind whose picker was closed without a keyboard, or didn't connect.
-    const [missed, setMissed] = useState<TransportFactory | null>(null)
+    const [miss, setMiss] = useState<PairMiss | null>(null)
+    const [menuOpen, setMenuOpen] = useState(false)
+    // While a picker is open the buttons are aria-disabled, not disabled: a
+    // disabled button drops the keyboard focus, and it would be gone when the
+    // picker closes. The ref turns repeat clicks away.
     const [busy, setBusy] = useState(false)
+    const busyRef = useRef(false)
+    const pairRef = useRef<HTMLButtonElement>(null)
+
+    // "My keyboard wasn't listed" goes away when the keyboard it found won't
+    // open; hand its focus to the button that tries again.
+    useEffect(() => {
+        if (
+            miss?.outcome === 'failed' &&
+            document.activeElement === document.body
+        )
+            pairRef.current?.focus()
+    }, [miss])
 
     if (order.length === 0) return null
 
-    const current = missed ?? order[0]
-    const other = missed ? nextToTry(order, missed) : null
+    const offer = pairOffer(order, miss)
 
     const pair = async (t: TransportFactory): Promise<void> => {
+        if (busyRef.current) return
+        busyRef.current = true
         setBusy(true)
-        const outcome = await onRequestNew(t)
-        setMissed(outcome === 'paired' ? null : t)
-        setBusy(false)
+        try {
+            const outcome = await onRequestNew(t)
+            setMiss(outcome === 'paired' ? null : { tried: t, outcome })
+        } finally {
+            busyRef.current = false
+            setBusy(false)
+        }
     }
 
     return (
-        // Centred under the empty card's text; one row under a list of devices.
+        // A column centred under the empty card's text, one row under a list of
+        // devices: either way the Pair button stays put when the other appears.
         <div
             className={cn(
                 'flex items-center gap-1',
@@ -94,39 +119,56 @@ export function PairNewButton({
             <div
                 aria-live="polite"
                 className={cn(
-                    'flex flex-wrap items-center gap-2',
-                    size !== 'sm' && 'justify-center',
+                    'flex items-center gap-2',
+                    size === 'sm' ? 'flex-wrap' : 'flex-col',
                 )}
             >
                 <Button
-                    variant={other ? 'outline' : variant}
+                    ref={pairRef}
+                    variant={offer.other ? 'outline' : variant}
                     size={size}
-                    disabled={busy}
-                    onClick={() => void pair(current)}
+                    aria-disabled={busy}
+                    // The outline look has a border; keep the width without it.
+                    className={cn(
+                        BUSY,
+                        !offer.other &&
+                            variant === 'default' &&
+                            'border border-transparent',
+                    )}
+                    onClick={() => void pair(offer.pair)}
                 >
                     <Plus className="mr-2 h-4 w-4" />
                     Pair new device
                 </Button>
-                {other && (
+                {offer.other && (
                     <Button
                         size={size}
-                        disabled={busy}
-                        onClick={() => void pair(other)}
+                        aria-disabled={busy}
+                        className={BUSY}
+                        onClick={() => void pair(offer.other!)}
                     >
                         My keyboard wasn’t listed
                     </Button>
                 )}
             </div>
             {order.length > 1 && (
-                <DropdownMenu>
+                <DropdownMenu
+                    open={menuOpen}
+                    onOpenChange={(open) => setMenuOpen(open && !busy)}
+                >
                     <DropdownMenuTrigger asChild>
                         <Button
                             variant="ghost"
                             size="sm"
-                            disabled={busy}
-                            className="text-xs font-normal text-muted-foreground"
+                            aria-disabled={busy}
+                            className={cn(
+                                BUSY,
+                                'text-xs font-normal text-muted-foreground',
+                            )}
                         >
-                            Choose connection type
+                            {miss?.outcome === 'failed'
+                                ? 'Try another connection type'
+                                : 'Choose connection type'}
                             <ChevronDown className="h-3 w-3" />
                         </Button>
                     </DropdownMenuTrigger>

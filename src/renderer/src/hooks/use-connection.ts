@@ -186,7 +186,8 @@ export function useConnection(
                     rpc,
                     transport.communication,
                 )
-                if (!connected) setStatus(device.id, 'available')
+                if (connected) saveLastPairKind(transport.communication)
+                else setStatus(device.id, 'available')
             } catch (e) {
                 console.error('Connection error:', e)
                 reportConnectError(
