@@ -12,6 +12,10 @@ import type {
     DeviceStatus,
     DeviceWithTransport,
 } from '@/features/connection/types'
+import {
+    saveLastPairKind,
+    type PairOutcome,
+} from '@/features/connection/pairing'
 
 // One-shot per app process: StartPage (and this hook) unmount on connect and
 // remount on disconnect, so a per-mount ref would auto-reconnect right after a
@@ -29,7 +33,7 @@ interface UseConnectionResult {
     refresh: () => void
     connect: (d: DeviceWithTransport) => Promise<void>
     simpleConnect: (t: TransportFactory) => Promise<void>
-    requestNew: (t: TransportFactory) => Promise<void>
+    requestNew: (t: TransportFactory) => Promise<PairOutcome>
 }
 
 function reportConnectError(e: unknown, fallback: string): void {
@@ -220,10 +224,10 @@ export function useConnection(
     )
 
     const requestNew = useCallback(
-        async (transport: TransportFactory): Promise<void> => {
+        async (transport: TransportFactory): Promise<PairOutcome> => {
             if (!transport.request_new) {
                 toast.error('Pairing not supported for this transport')
-                return
+                return 'failed'
             }
             autoConnectAttempted = true
             try {
@@ -256,16 +260,23 @@ export function useConnection(
                     .setLastConnectedDevice(
                         paired ? { id: paired.id, label: paired.label } : null,
                     )
-                if (rpc) await onTransportCreated(rpc, transport.communication)
+                if (
+                    rpc &&
+                    (await onTransportCreated(rpc, transport.communication))
+                ) {
+                    saveLastPairKind(transport.communication)
+                    return 'paired'
+                }
+                return 'failed'
             } catch (e) {
                 if (
                     e instanceof UserCancelledError ||
                     (e instanceof DOMException && e.name === 'NotFoundError')
                 ) {
-                    toast.info('Pairing cancelled.')
-                    return
+                    return 'cancelled'
                 }
                 reportConnectError(e, 'Failed to pair device.')
+                return 'failed'
             }
         },
         [onTransportCreated],
