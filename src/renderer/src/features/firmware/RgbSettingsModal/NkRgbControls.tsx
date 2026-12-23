@@ -3,10 +3,11 @@
 //
 // The NovelKeys Lighting panel's controls: the effect list with a preview
 // square for each (the first eight, then "Show all"), colour squares with a
-// Custom option for hue and saturation, and labelled Brightness and Speed
+// Custom option that opens a rainbow picker (hue across, saturation down),
+// and labelled Brightness and Speed
 // sliders. Same model and callbacks as RgbControls, so the demo simulation
 // and a connected keyboard drive it alike.
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { Switch } from '@/features/sections/controls'
 import {
@@ -83,6 +84,94 @@ function NkSlider({
                 onChange={(e) => onChange(Number(e.currentTarget.value))}
                 className="m-0 w-full cursor-pointer accent-foreground"
             />
+        </div>
+    )
+}
+
+/** Riley's rainbow picker (review #7): one field, hue across and saturation
+ *  down (full colour at the top, white at the bottom), in place of the Hue
+ *  and Saturation sliders. Drag or click to pick; arrow keys nudge it (Shift
+ *  for bigger steps), so it works without a pointer too. */
+function RainbowPicker({
+    hue,
+    saturation,
+    onChange,
+}: {
+    hue: number
+    saturation: number
+    onChange: (v: { hue: number; saturation: number }) => void
+}): JSX.Element {
+    const ref = useRef<HTMLDivElement>(null)
+    const pick = (x: number, y: number): void => {
+        const r = ref.current?.getBoundingClientRect()
+        if (!r || r.width === 0 || r.height === 0) return
+        const fx = Math.min(1, Math.max(0, (x - r.left) / r.width))
+        const fy = Math.min(1, Math.max(0, (y - r.top) / r.height))
+        onChange({
+            hue: Math.round(fx * 360),
+            saturation: Math.round((1 - fy) * 100),
+        })
+    }
+    const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+        const step = e.shiftKey ? 10 : 2
+        let h = hue
+        let s = saturation
+        if (e.key === 'ArrowLeft') h = (hue - step + 360) % 360
+        else if (e.key === 'ArrowRight') h = (hue + step) % 360
+        else if (e.key === 'ArrowUp') s = Math.min(100, saturation + step)
+        else if (e.key === 'ArrowDown') s = Math.max(0, saturation - step)
+        else return
+        e.preventDefault()
+        onChange({ hue: h, saturation: s })
+    }
+    return (
+        <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between">
+                <span className={LABEL}>Pick a color</span>
+                <span
+                    aria-hidden
+                    className="size-5 border border-border"
+                    style={{
+                        background: `hsl(${hue} ${saturation}% ${100 - saturation / 2}%)`,
+                    }}
+                />
+            </div>
+            <div
+                ref={ref}
+                role="slider"
+                tabIndex={0}
+                aria-label="Color: hue across, saturation down"
+                aria-valuemin={0}
+                aria-valuemax={360}
+                aria-valuenow={hue}
+                aria-valuetext={`Hue ${hue} degrees, saturation ${saturation}%`}
+                onKeyDown={onKeyDown}
+                onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    pick(e.clientX, e.clientY)
+                }}
+                onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId))
+                        pick(e.clientX, e.clientY)
+                }}
+                className={cn(
+                    'relative h-36 w-full cursor-crosshair touch-none select-none border border-border',
+                    FOCUS,
+                )}
+                style={{
+                    background:
+                        'linear-gradient(to bottom, rgba(255,255,255,0), #fff), linear-gradient(to right, #f00 0%, #ff0 16.67%, #0f0 33.33%, #0ff 50%, #00f 66.67%, #f0f 83.33%, #f00 100%)',
+                }}
+            >
+                <span
+                    aria-hidden
+                    className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)]"
+                    style={{
+                        left: `${(hue / 360) * 100}%`,
+                        top: `${100 - saturation}%`,
+                    }}
+                />
+            </div>
         </div>
     )
 }
@@ -246,18 +335,11 @@ export function NkRgbControls({
                         />
                     </div>
                     {customOpen && (
-                        <div className="mt-2 flex flex-col gap-4">
-                            <NkSlider
-                                label="Hue"
-                                value={model.hue}
-                                max={360}
-                                suffix="°"
-                                onChange={(v) => onChange({ hue: v })}
-                            />
-                            <NkSlider
-                                label="Saturation"
-                                value={model.saturation}
-                                onChange={(v) => onChange({ saturation: v })}
+                        <div className="mt-2">
+                            <RainbowPicker
+                                hue={model.hue}
+                                saturation={model.saturation}
+                                onChange={(v) => onChange(v)}
                             />
                         </div>
                     )}
