@@ -3,7 +3,7 @@
 declare const __APP_VERSION__: string
 
 interface ImportMetaEnv {
-    /** NovelOps' https origin, for review mode (lib/reviewMode.ts). Default https://novel-sort.vercel.app. */
+    /** An extra NovelOps https origin to accept and prefer in review mode (lib/reviewMode.ts). Not needed for the usual addresses. */
     readonly VITE_NOVELOPS_ORIGIN?: string
 }
 
