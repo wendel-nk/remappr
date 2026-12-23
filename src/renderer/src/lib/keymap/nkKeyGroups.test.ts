@@ -106,7 +106,7 @@ describe('nkKeyGroups', () => {
         expect(where('menu')).toBe('special/Editing extras')
         expect(where('lang1')).toBe('special/Other keys')
         expect(where('kpxor')).toBe('special/More keypad keys')
-        expect(where('kbmute')).toBe('special/Other keys')
+        expect(where('kbmute')).toBe('media/Keyboard mute & volume')
         const special = groups.find((g) => g.id === 'special')
         expect(special?.sections.at(-1)?.title).toBe('Other keys')
         expect(groups[0].sections.map((s) => s.title)).toEqual([

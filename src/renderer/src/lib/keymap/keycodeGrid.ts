@@ -81,13 +81,13 @@ function scoreEntry(entry: CatalogEntry, lq: string): number {
 }
 
 // pattern-check: skip refinement of existing pure filter — substring → ranked filter+sort, same call sites
-export function filterKeysBySearch(
-    keys: CatalogEntry[],
+export function filterKeysBySearch<T extends CatalogEntry>(
+    keys: T[],
     query: string,
-): CatalogEntry[] {
+): T[] {
     if (!query.trim()) return keys
     const lq = query.toLowerCase()
-    const scored: { entry: CatalogEntry; score: number; idx: number }[] = []
+    const scored: { entry: T; score: number; idx: number }[] = []
     keys.forEach((entry, idx) => {
         const score = scoreEntry(entry, lq)
         if (score > 0) scored.push({ entry, score, idx })

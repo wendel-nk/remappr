@@ -29,6 +29,7 @@ export type IconName =
     | 'right'
     | 'ctrl'
     | 'super'
+    | 'cmd'
     | 'alt'
     | 'volup'
     | 'voldn'
