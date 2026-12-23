@@ -9,6 +9,7 @@ import {
     CardTitle,
 } from '@/ui/card'
 import type { TransportFactory } from '@/transport/types'
+import type { PairOutcome } from '@/features/connection/pairing'
 import type { DeviceWithTransport } from '@/features/connection/types'
 import { SimpleConnectGrid } from './transport-section/SimpleConnectGrid'
 import { ListedDevices } from './transport-section/ListedDevices'
@@ -24,7 +25,7 @@ interface TransportSectionProps {
     onRefresh: () => void
     onConnect: (d: DeviceWithTransport) => void
     onSimpleConnect: (t: TransportFactory) => void
-    onRequestNew: (t: TransportFactory) => void
+    onRequestNew: (t: TransportFactory) => Promise<PairOutcome>
 }
 
 export function TransportSection({

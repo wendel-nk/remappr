@@ -1,5 +1,6 @@
 // Pattern check: Adapter (Tier 1) — extended — bridges navigator.hid (WebHID) into firmware Transport contract; mirrors src/renderer/src/transport/web-serial.ts.
 import type { Transport } from '@firmware'
+import { UserCancelledError } from '@firmware'
 import type { AvailableDevice } from '@/transport/types'
 import { registerTransport } from '@/transport/adapter/registry'
 
@@ -148,7 +149,8 @@ export async function requestAndConnect(
     if (!hasWebHid()) throw new Error('WebHID not supported')
     const devices = await navigator.hid.requestDevice({ filters })
     const d = devices[0]
-    if (!d) throw new Error('No HID device selected')
+    // WebHID resolves to an empty list when the picker is closed.
+    if (!d) throw new UserCancelledError('No HID device selected', {})
     const id = makeId(d, deviceRegistry.size)
     deviceRegistry.set(id, d)
     return openTransport(d)
