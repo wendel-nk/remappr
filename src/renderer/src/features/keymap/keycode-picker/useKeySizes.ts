@@ -13,8 +13,10 @@
 import { useMemo } from 'react'
 import useKeymapStore from '@/stores/keymapStore'
 import useBoardUnitStore from '@/stores/boardUnitStore'
+import useConnectionStore from '@/stores/connectionStore'
 import type { CatalogEntry } from '@firmware/catalog/types'
-import type { Keymap } from '@firmware/types'
+import type { KeycodeCodec } from '@firmware/codec'
+import type { KeyAction, Keymap } from '@firmware/types'
 
 export interface KeySize {
     /** Width in key units (U). */
@@ -28,11 +30,28 @@ export const DEFAULT_PICKER_U = 50
 const MIN_PICKER_U = 40
 const MAX_PICKER_U = 72
 
-/** Each canonical key id on the base layer → its size there. A key bound
- *  to more than one position takes the biggest (Enter on a spare 1U key
- *  doesn't shrink the real Enter). */
+/** Physical layouts and the catalog both count in hundredths of a U. */
+const UNITS_PER_U = 100
+
+/** The catalog key a position sends. The QMK family names it on the action;
+ *  the others (ZMK, the demo) only carry the usage, which their codec reads. */
+function keyIdOf(
+    action: KeyAction | undefined,
+    codec: KeycodeCodec | undefined,
+): string | undefined {
+    if (!action) return undefined
+    if (action.canonicalId) return action.canonicalId
+    const usage = action.label.primaryUsage
+    if (usage == null || action.label.holdTap) return undefined
+    return codec?.decode(usage)?.canonicalId
+}
+
+/** Each canonical key id on the base layer → its size there, in U. A key
+ *  bound to more than one position takes the biggest (Enter on a spare 1U
+ *  key doesn't shrink the real Enter). */
 export function boardKeySizes(
     keymap: Keymap | undefined,
+    codec?: KeycodeCodec,
 ): Map<string, KeySize> {
     const sizes = new Map<string, KeySize>()
     if (!keymap) return sizes
@@ -41,11 +60,14 @@ export function boardKeySizes(
     if (!layout || !base) return sizes
     base.keys.forEach((action, i) => {
         const key = layout.keys[i]
-        const id = action?.canonicalId
+        const id = keyIdOf(action, codec)
         if (!key || !id) return
+        const w = key.w / UNITS_PER_U
+        const h = key.h / UNITS_PER_U
+        if (!(w > 0 && h > 0)) return
         const had = sizes.get(id)
-        if (had && had.w * had.h >= key.w * key.h) return
-        sizes.set(id, { w: key.w, h: key.h })
+        if (had && had.w * had.h >= w * h) return
+        sizes.set(id, { w, h })
     })
     return sizes
 }
@@ -58,8 +80,8 @@ export function keySizeOf(
     entry: CatalogEntry,
     onBoard: ReadonlyMap<string, KeySize>,
 ): KeySize {
-    const w = (entry.w ?? 100) / 100
-    const h = (entry.h ?? 100) / 100
+    const w = (entry.w ?? UNITS_PER_U) / UNITS_PER_U
+    const h = (entry.h ?? UNITS_PER_U) / UNITS_PER_U
     if (w === 1 && h === 1) return ONE_U
     return onBoard.get(entry.id) ?? { w, h }
 }
@@ -71,7 +93,8 @@ export function useKeySizes(): {
 } {
     const keymap = useKeymapStore((s) => s.keymap)
     const boardU = useBoardUnitStore((s) => s.oneU)
-    const onBoard = useMemo(() => boardKeySizes(keymap), [keymap])
+    const codec = useConnectionStore((s) => s.service?.codec)
+    const onBoard = useMemo(() => boardKeySizes(keymap, codec), [keymap, codec])
     const u =
         boardU == null
             ? DEFAULT_PICKER_U

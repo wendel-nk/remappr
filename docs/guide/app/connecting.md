@@ -21,6 +21,13 @@ The **Available Devices** card lists detected devices.
     - **QMK / VIA / Vial** — raw HID via the VIA protocol.
     - **Keychron** — VIA/QMK + a BLE radio.
 
+In a browser, **Pair new device** opens the browser's own picker, starting with
+the kind that last worked there (USB HID at first, which QMK / VIA boards use).
+Close it without picking and **My keyboard wasn't listed** opens the next kind.
+**Choose connection type** goes straight to one. A page can't see a keyboard
+until you pick it, so it can't tell the kind beforehand; the desktop app lists
+everything itself.
+
 Pick a device and Remappr opens the [keymap editor](/guide/editor) on its live
 keymap, showing only the features that firmware supports.
 

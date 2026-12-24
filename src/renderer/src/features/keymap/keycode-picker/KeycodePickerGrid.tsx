@@ -21,6 +21,7 @@ import type { KeycodeCodec } from '@firmware/codec'
 import KeycodeButton from './KeycodeButton.tsx'
 import { Nk65KeyChip } from './Nk65KeyChip'
 import { emitFromState, idToModBit, isModifierKey } from './keycodePickerUtils'
+import { withPickerFaces, type PickerEntry } from './pickerFaces'
 import { keySizeOf, useKeySizes } from './useKeySizes'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { Input } from '@/ui/input'
@@ -130,7 +131,12 @@ export function KeycodePickerGrid({
     const { onBoard: boardKeySizes, u: pickerU } = useKeySizes()
     const searchId = useId()
     const groups = useMemo(
-        () => (nk ? nkKeyGroups(pages, (e) => valueByEntryId.get(e.id)) : []),
+        () =>
+            nk
+                ? withPickerFaces(
+                      nkKeyGroups(pages, (e) => valueByEntryId.get(e.id)),
+                  )
+                : [],
         [nk, pages, valueByEntryId],
     )
     const groupIdByEntryId = useMemo(() => {
@@ -235,7 +241,7 @@ export function KeycodePickerGrid({
         return false
     }
 
-    const renderChip = (entry: CatalogEntry, keyIndex: number): JSX.Element => {
+    const renderChip = (entry: PickerEntry, keyIndex: number): JSX.Element => {
         const entryValue = valueByEntryId.get(entry.id)
         const behaviorKind = entry.behaviorRef?.kind
         const displayOnlyClick = entry.displayOnly
@@ -262,6 +268,7 @@ export function KeycodePickerGrid({
                     label={entry.label}
                     name={entry.name}
                     icon={entry.icon}
+                    face={entry.face}
                     aliases={entry.aliases}
                     notes={entry.notes}
                     onSelect={handleKeySelect}

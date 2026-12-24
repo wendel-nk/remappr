@@ -57,6 +57,7 @@ const GROUPS: readonly { id: KeyGroupId; name: string; order: string[] }[] = [
         name: 'Media',
         order: [
             'Playback & volume',
+            'Keyboard mute & volume',
             'Media',
             'Audio',
             'More media & system controls',
@@ -139,8 +140,10 @@ function keyboardPlace(id: number): Place {
     if (id === 0x65 || (id >= 0x74 && id <= 0x7e))
         return ['special', 'Editing extras']
     if (id >= 0xb0 && id <= 0xdd) return ['special', 'More keypad keys']
-    // Keyboard-page Mute/Volume (0x7f–0x81) land here too: the consumer-page
-    // keys in Media are the ones operating systems honour.
+    // The keyboard page's own Mute and Volume keys: in Media with the others,
+    // but in a section of their own, since the consumer-page ones that lead the
+    // tab look the same and are the ones operating systems honour.
+    if (id >= 0x7f && id <= 0x81) return ['media', 'Keyboard mute & volume']
     return ['special', 'Other keys']
 }
 

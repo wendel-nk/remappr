@@ -1,5 +1,6 @@
 // pattern-check: skip — branch extraction from TransportSection
 import type { TransportFactory } from '@/transport/types'
+import type { PairOutcome } from '@/features/connection/pairing'
 import type { DeviceWithTransport } from '@/features/connection/types'
 import { DiscoveredDeviceList } from '../DiscoveredDeviceList'
 import { PairNewButton } from './PairNewButton'
@@ -11,7 +12,7 @@ interface ListedDevicesProps {
     refreshing: boolean
     onConnect: (d: DeviceWithTransport) => void
     onRefresh: () => void
-    onRequestNew: (t: TransportFactory) => void
+    onRequestNew: (t: TransportFactory) => Promise<PairOutcome>
 }
 
 export function ListedDevices({

@@ -2,13 +2,14 @@
 import { Monitor, RefreshCw } from 'lucide-react'
 import { Button } from '@/ui/button'
 import type { TransportFactory } from '@/transport/types'
+import type { PairOutcome } from '@/features/connection/pairing'
 import { PairNewButton } from './PairNewButton'
 
 interface EmptyStateProps {
     pairableTransports: TransportFactory[]
     refreshing: boolean
     onRefresh: () => void
-    onRequestNew: (t: TransportFactory) => void
+    onRequestNew: (t: TransportFactory) => Promise<PairOutcome>
 }
 
 export function EmptyState({

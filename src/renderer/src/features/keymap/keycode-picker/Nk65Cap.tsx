@@ -11,6 +11,7 @@ import type { CSSProperties } from 'react'
 import { LegendGlyph } from '@/features/keymap/keyboard/LegendGlyph'
 import {
     NK65_CAP,
+    type Nk65Legend,
     nk65LegendForEntry,
 } from '@/features/keymap/keyboard/nk65/nk65'
 import {
@@ -20,6 +21,7 @@ import {
 import { useNkBoard } from '@/features/keymap/keyboard/useNkBoard'
 import { cn } from '@/lib/cn'
 import { ClassicCap } from './ClassicCap'
+import type { PickerFace } from './pickerFaces'
 
 export interface Nk65CapProps {
     /** The catalog key's canonical id, which finds its stock printing. */
@@ -29,6 +31,8 @@ export interface Nk65CapProps {
     value?: number
     label: string
     icon?: string
+    /** The picker's own printing for the key, in place of the set's. */
+    face?: PickerFace
     /** One key unit, in px. */
     u?: number
     /** The key's size in key units (U), as on the keyboard: a wide key
@@ -51,6 +55,7 @@ export function Nk65Cap(props: Nk65CapProps): JSX.Element {
         value,
         label,
         icon,
+        face,
         u = 50,
         w = 1,
         h = 1,
@@ -59,9 +64,13 @@ export function Nk65Cap(props: Nk65CapProps): JSX.Element {
         style,
     } = props
     // The set leaves only Space blank; its cap says so in words.
-    const stock = nk65LegendForEntry(entryId, value)
+    const stock: Nk65Legend | undefined = !face
+        ? nk65LegendForEntry(entryId, value)
+        : face.icon
+          ? { kind: 'stack', icon: face.icon, word: face.word }
+          : undefined
     const printed = stock && stock.kind !== 'blank' ? stock : undefined
-    const text = stock?.kind === 'blank' ? 'Space' : label
+    const text = stock?.kind === 'blank' ? 'Space' : (face?.word ?? label)
 
     return (
         <span

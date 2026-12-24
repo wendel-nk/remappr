@@ -8,6 +8,7 @@ import { NK65_CAP } from '@/features/keymap/keyboard/nk65/nk65'
 import { FOCUS } from '@/features/sections/styles'
 import { cn } from '@/lib/cn'
 import { Nk65Cap } from './Nk65Cap'
+import type { PickerFace } from './pickerFaces'
 import { DEFAULT_PICKER_U } from './useKeySizes'
 
 /** The word-legend size in U (the board prints 0.17; a lone chip reads
@@ -21,6 +22,8 @@ interface Nk65KeyChipProps {
     label: string
     name?: string
     icon?: string
+    /** The picker's own printing, where it isn't the cap's. */
+    face?: PickerFace
     aliases?: string[]
     notes?: string
     onSelect: (keyCode: number) => void
@@ -39,6 +42,7 @@ export function Nk65KeyChip({
     label,
     name,
     icon,
+    face,
     aliases,
     notes,
     onSelect,
@@ -85,6 +89,7 @@ export function Nk65KeyChip({
                         value={value}
                         label={label}
                         icon={icon}
+                        face={face}
                         u={u}
                         w={w}
                         h={h}

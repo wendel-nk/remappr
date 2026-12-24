@@ -8,6 +8,7 @@
 import { LegendGlyph } from '@/features/keymap/keyboard/LegendGlyph'
 import {
     CLASSIC_CAP,
+    type ClassicLegend,
     classicLegendFor,
     classicUsageForEntry,
     isClassicGreigeUsage,
@@ -24,6 +25,7 @@ export function ClassicCap({
     value,
     label,
     icon,
+    face,
     u = 50,
     w = 1,
     h = 1,
@@ -32,10 +34,15 @@ export function ClassicCap({
     style,
 }: Nk65CapProps): JSX.Element {
     const usage = classicUsageForEntry(entryId, value)
-    // The set leaves only Space blank; its cap says so in words.
-    const stock = classicLegendFor(usage)
+    // The set leaves only Space blank; its cap says so in words. It already
+    // prints words where the NK65v2 has icons (Esc, Delete, PgUp), so of the
+    // picker's own printing it takes the modifiers' names, and the names of
+    // keys it has no cap for.
+    const stock: ClassicLegend | undefined = face?.icon
+        ? { kind: 'word', word: face.word }
+        : classicLegendFor(usage)
     const printed = stock && stock.kind !== 'blank' ? stock : undefined
-    const text = stock?.kind === 'blank' ? 'Space' : label
+    const text = stock?.kind === 'blank' ? 'Space' : (face?.word ?? label)
     const greige = isClassicGreigeUsage(usage)
 
     return (
