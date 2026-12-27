@@ -31,8 +31,8 @@ describe('picker faces', () => {
         expect(word('basic', 'Editing & space', 0x4c)).toEqual({ word: 'DEL' })
         expect(word('special', 'Editing extras', 0x65)).toEqual({ word: 'APP' })
         const paging = 'Home, End & paging'
-        expect(word('navigation', paging, 0x4b)).toEqual({ word: 'PgUp' })
-        expect(word('navigation', paging, 0x4e)).toEqual({ word: 'PgDn' })
+        expect(word('basic', paging, 0x4b)).toEqual({ word: 'PG UP' })
+        expect(word('basic', paging, 0x4e)).toEqual({ word: 'PG DN' })
     })
 
     it('shows the modifiers under their Windows and Mac names', () => {
@@ -40,7 +40,7 @@ describe('picker faces', () => {
             ['Left', 0xe0],
             ['Right', 0xe4],
         ] as const) {
-            const keys = keysIn('modifiers', title)
+            const keys = keysIn('basic', title)
             expect(keys.map(usageOf)).toEqual([
                 ctrl,
                 ctrl + 1,
@@ -66,7 +66,7 @@ describe('picker faces', () => {
 
     it('finds them by either name', () => {
         const find = (query: string): string[] =>
-            filterKeysBySearch(keysIn('modifiers', 'Left'), query).map(
+            filterKeysBySearch(keysIn('basic', 'Left'), query).map(
                 (e) => e.name,
             )
         expect(find('option')).toContain('Left Option')
