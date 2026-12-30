@@ -2,8 +2,9 @@
 // firmware's catalog pages into the key editor's tabs; data in, data out.
 //
 // The NovelKeys key editor sorts keys the way people look for them (Basic,
-// Modifiers, Navigation, F-keys, Media, Lighting, Layers, Macros, Special)
-// instead of by HID page. Every catalog entry lands in exactly one group:
+// Media, Lighting, Layers, Macros, Special) instead of by HID page. Modifiers,
+// Navigation and F-keys are sub-sections of Basic, not tabs of their own
+// (Riley's configurator review, #20 to #22). Every catalog entry lands in exactly one group:
 // anything not placed below goes to Special, under its page's name.
 import { HID_USAGE_BY_CANONICAL } from '@firmware/catalog/entries'
 import type { CatalogEntry, CatalogPage } from '@firmware/catalog/types'
@@ -11,6 +12,9 @@ import { hidUsagePageAndIdFromUsage } from '@/lib/actions/hidUsages'
 
 export interface KeyGroupSection {
     title: string
+    /** The sub-section of the tab this one is part of, if any: Left and Right
+     *  are both within Modifiers. Parts of one are always next to each other. */
+    within?: string
     entries: CatalogEntry[]
 }
 
@@ -22,9 +26,6 @@ export interface KeyGroup {
 
 export type KeyGroupId =
     | 'basic'
-    | 'modifiers'
-    | 'navigation'
-    | 'fkeys'
     | 'media'
     | 'lighting'
     | 'layers'
@@ -39,18 +40,20 @@ const GROUPS: readonly { id: KeyGroupId; name: string; order: string[] }[] = [
     {
         id: 'basic',
         name: 'Basic',
-        order: ['Letters', 'Numbers & symbols', 'Editing & space', 'Keypad'],
-    },
-    { id: 'modifiers', name: 'Modifiers', order: ['Left', 'Right'] },
-    {
-        id: 'navigation',
-        name: 'Navigation',
-        order: ['Arrows', 'Home, End & paging', 'Mouse'],
-    },
-    {
-        id: 'fkeys',
-        name: 'F-keys',
-        order: ['F1–F12', 'F13–F24', 'Print Screen, Scroll Lock & Pause'],
+        order: [
+            'Letters',
+            'Numbers & symbols',
+            'Editing & space',
+            'Keypad',
+            'Left',
+            'Right',
+            'Arrows',
+            'Home, End & paging',
+            'Mouse',
+            'F1–F12',
+            'F13–F24',
+            'Print Screen, Scroll Lock & Pause',
+        ],
     },
     {
         id: 'media',
@@ -72,6 +75,18 @@ const GROUPS: readonly { id: KeyGroupId; name: string; order: string[] }[] = [
         order: ['Editing extras', 'Language', 'More keypad keys'],
     },
 ]
+
+/** Basic's sub-sections that come in parts: each part → its sub-section. */
+const WITHIN: ReadonlyMap<string, string> = new Map([
+    ['Left', 'Modifiers'],
+    ['Right', 'Modifiers'],
+    ['Arrows', 'Navigation'],
+    ['Home, End & paging', 'Navigation'],
+    ['Mouse', 'Navigation'],
+    ['F1–F12', 'F-keys'],
+    ['F13–F24', 'F-keys'],
+    ['Print Screen, Scroll Lock & Pause', 'F-keys'],
+])
 
 /** Sections that always come last in their group. */
 const LAST_SECTIONS: ReadonlySet<string> = new Set(['Other keys'])
@@ -97,7 +112,7 @@ const PAGE_PLACE: Readonly<Record<string, Place>> = {
     audio: ['media', 'Audio'],
     consumer: ['media', 'More media & system controls'],
     lighting: ['lighting', 'Lighting'],
-    mouse: ['navigation', 'Mouse'],
+    mouse: ['basic', 'Mouse'],
     macros: ['macros', 'Macros'],
     language: ['special', 'Language'],
     ac: ['special', 'App controls'],
@@ -128,15 +143,15 @@ function keyboardPlace(id: number): Place {
     if (EDITING_AND_SPACE.has(id)) return ['basic', 'Editing & space']
     if ((id >= 0x53 && id <= 0x63) || id === 0x67 || id === 0x85)
         return ['basic', 'Keypad']
-    if (id >= 0xe0 && id <= 0xe3) return ['modifiers', 'Left']
-    if (id >= 0xe4 && id <= 0xe7) return ['modifiers', 'Right']
-    if (id >= 0x4f && id <= 0x52) return ['navigation', 'Arrows']
+    if (id >= 0xe0 && id <= 0xe3) return ['basic', 'Left']
+    if (id >= 0xe4 && id <= 0xe7) return ['basic', 'Right']
+    if (id >= 0x4f && id <= 0x52) return ['basic', 'Arrows']
     if (id === 0x4a || id === 0x4b || id === 0x4d || id === 0x4e)
-        return ['navigation', 'Home, End & paging']
-    if (id >= 0x3a && id <= 0x45) return ['fkeys', 'F1–F12']
-    if (id >= 0x68 && id <= 0x73) return ['fkeys', 'F13–F24']
+        return ['basic', 'Home, End & paging']
+    if (id >= 0x3a && id <= 0x45) return ['basic', 'F1–F12']
+    if (id >= 0x68 && id <= 0x73) return ['basic', 'F13–F24']
     if (id >= 0x46 && id <= 0x48)
-        return ['fkeys', 'Print Screen, Scroll Lock & Pause']
+        return ['basic', 'Print Screen, Scroll Lock & Pause']
     if (id === 0x65 || (id >= 0x74 && id <= 0x7e))
         return ['special', 'Editing extras']
     if (id >= 0xb0 && id <= 0xdd) return ['special', 'More keypad keys']
@@ -217,8 +232,10 @@ export function nkKeyGroups(
             name,
             sections: titles.map((title) => {
                 const entries = sections.get(title) ?? []
+                const within = id === 'basic' ? WITHIN.get(title) : undefined
                 return {
                     title,
+                    ...(within && { within }),
                     entries:
                         title === 'Playback & volume'
                             ? sortByPlayback(entries)

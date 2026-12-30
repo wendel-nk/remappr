@@ -22,6 +22,7 @@ import KeycodeButton from './KeycodeButton.tsx'
 import { Nk65KeyChip } from './Nk65KeyChip'
 import { emitFromState, idToModBit, isModifierKey } from './keycodePickerUtils'
 import { withPickerFaces, type PickerEntry } from './pickerFaces'
+import { subSectionsOf } from './subSections'
 import { keySizeOf, useKeySizes } from './useKeySizes'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs'
 import { Input } from '@/ui/input'
@@ -123,7 +124,7 @@ export function KeycodePickerGrid({
     )
 
     // The NovelKeys key editor regroups the catalog's pages into its own tabs
-    // (Basic, Modifiers, Navigation…), with the same search and tab-follows-
+    // (Basic, Media, Special…), with the same search and tab-follows-
     // value behaviour as the page tabs below.
     const nk = useKeyPickerLook() === 'nk'
     // The NK editor draws each key at its size on the keyboard, in the
@@ -360,23 +361,30 @@ export function KeycodePickerGrid({
                             overflowY: 'auto',
                         }}
                     >
-                        {g.sections.map((section) => {
-                            const entries = filterKeysBySearch(
-                                section.entries,
-                                searchQuery,
-                            )
-                            if (entries.length === 0) return null
-                            return (
-                                <div key={section.title}>
-                                    <div className={`${LABEL} mb-2`}>
-                                        {section.title}
-                                    </div>
-                                    <div className="flex flex-wrap items-start gap-1.5">
-                                        {entries.map(renderChip)}
-                                    </div>
+                        {subSectionsOf(g, searchQuery).map((sub) => (
+                            <div key={sub.title}>
+                                <div className={`${LABEL} mb-2`}>
+                                    {sub.title}
                                 </div>
-                            )
-                        })}
+                                {/* A sub-section in parts (Modifiers: Left
+                                    and Right) shows them side by side where
+                                    they fit. */}
+                                <div className="flex flex-wrap gap-x-8 gap-y-3">
+                                    {sub.parts.map((part) => (
+                                        <div key={part.title ?? sub.title}>
+                                            {part.title && (
+                                                <div className="mb-1.5 text-[12px] leading-4 text-muted-foreground">
+                                                    {part.title}
+                                                </div>
+                                            )}
+                                            <div className="flex flex-wrap items-start gap-1.5">
+                                                {part.entries.map(renderChip)}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
                     </TabsContent>
                 ))}
             </Tabs>

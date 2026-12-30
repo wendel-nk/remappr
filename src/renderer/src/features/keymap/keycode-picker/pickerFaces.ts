@@ -4,13 +4,13 @@
 // What the key picker writes on its keys where that differs from the keyboard's
 // own caps. The board is drawn after the real keycaps, icons and all; in the
 // picker, where people look a key up by name, these keys carry their name
-// instead (Riley's configurator review, #9 to #13 and #17). Alt and Win also
+// instead (Riley's configurator review, #9 to #13 and #17 to #19). Alt and Win also
 // get a second key under their Mac names: the same key, since the computer
 // decides whether it is Alt or Option.
 import { HID_USAGE_BY_CANONICAL } from '@firmware/catalog/entries'
 import type { CatalogEntry } from '@firmware/catalog/types'
 import type { IconName } from '@/features/keymap/keyboard/nk65/nk65'
-import type { KeyGroup } from '@/lib/keymap/nkKeyGroups'
+import type { KeyGroup, KeyGroupSection } from '@/lib/keymap/nkKeyGroups'
 
 /** A picker key's own printing: a word, under an icon on the modifiers. */
 export interface PickerFace {
@@ -24,7 +24,9 @@ export interface PickerEntry extends CatalogEntry {
 }
 
 export interface PickerGroup extends Omit<KeyGroup, 'sections'> {
-    sections: { title: string; entries: PickerEntry[] }[]
+    sections: (Omit<KeyGroupSection, 'entries'> & {
+        entries: PickerEntry[]
+    })[]
 }
 
 const KEYBOARD_PAGE = 0x07
@@ -34,8 +36,8 @@ const NAMED: Readonly<Record<number, string>> = {
     0x29: 'ESC',
     0x4c: 'DEL',
     0x65: 'APP',
-    0x4b: 'PgUp',
-    0x4e: 'PgDn',
+    0x4b: 'PG UP',
+    0x4e: 'PG DN',
 }
 
 const ALT = new Set([0xe2, 0xe6])
@@ -99,7 +101,7 @@ export function withPickerFaces(groups: readonly KeyGroup[]): PickerGroup[] {
     return groups.map((g) => ({
         ...g,
         sections: g.sections.map((section) => ({
-            title: section.title,
+            ...section,
             entries: section.entries.flatMap(facesOf),
         })),
     }))

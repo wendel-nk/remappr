@@ -33,9 +33,6 @@ describe('nkKeyGroups', () => {
         const ids = nkKeyGroups(CATALOG_PAGES, valueOf).map((g) => g.id)
         const order = [
             'basic',
-            'modifiers',
-            'navigation',
-            'fkeys',
             'media',
             'lighting',
             'layers',
@@ -43,13 +40,7 @@ describe('nkKeyGroups', () => {
             'special',
         ]
         expect(ids).toEqual(order.filter((id) => ids.includes(id as never)))
-        expect(ids.slice(0, 5)).toEqual([
-            'basic',
-            'modifiers',
-            'navigation',
-            'fkeys',
-            'media',
-        ])
+        expect(ids.slice(0, 2)).toEqual(['basic', 'media'])
     })
 
     it('sorts keyboard keys by what they do', () => {
@@ -96,13 +87,13 @@ describe('nkKeyGroups', () => {
         expect(where('esc')).toBe('basic/Editing & space')
         expect(where('caps')).toBe('basic/Editing & space')
         expect(where('kp1')).toBe('basic/Keypad')
-        expect(where('lshift')).toBe('modifiers/Left')
-        expect(where('rctrl')).toBe('modifiers/Right')
-        expect(where('up')).toBe('navigation/Arrows')
-        expect(where('home')).toBe('navigation/Home, End & paging')
-        expect(where('f5')).toBe('fkeys/F1–F12')
-        expect(where('f13')).toBe('fkeys/F13–F24')
-        expect(where('prtsc')).toBe('fkeys/Print Screen, Scroll Lock & Pause')
+        expect(where('lshift')).toBe('basic/Left')
+        expect(where('rctrl')).toBe('basic/Right')
+        expect(where('up')).toBe('basic/Arrows')
+        expect(where('home')).toBe('basic/Home, End & paging')
+        expect(where('f5')).toBe('basic/F1–F12')
+        expect(where('f13')).toBe('basic/F13–F24')
+        expect(where('prtsc')).toBe('basic/Print Screen, Scroll Lock & Pause')
         expect(where('menu')).toBe('special/Editing extras')
         expect(where('lang1')).toBe('special/Other keys')
         expect(where('kpxor')).toBe('special/More keypad keys')
@@ -114,7 +105,34 @@ describe('nkKeyGroups', () => {
             'Numbers & symbols',
             'Editing & space',
             'Keypad',
+            'Left',
+            'Right',
+            'Arrows',
+            'Home, End & paging',
+            'F1–F12',
+            'F13–F24',
+            'Print Screen, Scroll Lock & Pause',
         ])
+    })
+
+    it('has Modifiers, Navigation and F-keys as sub-sections of Basic', () => {
+        const basic = nkKeyGroups(CATALOG_PAGES, valueOf)[0]
+        const parts = (sub: string): string[] =>
+            basic.sections.filter((s) => s.within === sub).map((s) => s.title)
+        expect(parts('Modifiers')).toEqual(['Left', 'Right'])
+        expect(parts('Navigation').slice(0, 2)).toEqual([
+            'Arrows',
+            'Home, End & paging',
+        ])
+        expect(parts('F-keys')).toEqual([
+            'F1–F12',
+            'F13–F24',
+            'Print Screen, Scroll Lock & Pause',
+        ])
+        // the parts of one sub-section sit next to each other
+        const order = basic.sections.map((s) => s.within ?? s.title)
+        const runs = order.filter((name, i) => name !== order[i - 1])
+        expect(new Set(runs).size).toBe(runs.length)
     })
 
     it('puts other pages under their group, or Special by page name', () => {
@@ -137,7 +155,7 @@ describe('nkKeyGroups', () => {
         expect(
             groups.map((g) => [g.id, g.sections.map((s) => s.title)]),
         ).toEqual([
-            ['navigation', ['Mouse']],
+            ['basic', ['Mouse']],
             ['lighting', ['Lighting']],
             ['macros', ['Macros']],
             ['special', ['MIDI']],
